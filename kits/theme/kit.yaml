@@ -1,0 +1,5 @@
+name: theme
+description: "AppThemeMode, AppTheme e store de tema"
+status: waiting
+phase: 7
+requires: [colors, preferences]

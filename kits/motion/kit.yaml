@@ -1,0 +1,9 @@
+name: motion
+description: "Durações, curvas e presets de animação com escala global (AppMotion)"
+status: released
+phase: 5
+requires: []
+packages: {}
+dev_packages: {}
+state_variants: false
+tokens: {}

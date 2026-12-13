@@ -1,0 +1,5 @@
+name: i18n
+description: "Traduções (easy_localization), AppLanguage e store de idioma"
+status: waiting
+phase: 7
+requires: [preferences]

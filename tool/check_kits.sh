@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Gera os kits liberados no example/, cola e roda flutter analyze + test.
+# Uso (da raiz do madara): bash tool/check_kits.sh [mobx|getx|none]
+# Trabalha numa cópia temporária do example/: o repositório não é alterado.
+set -euo pipefail
+
+STATE="${1:-none}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+cp -r "$ROOT/example" "$WORK/app"
+cd "$WORK/app"
+rm -rf .dart_tool build madara_kit
+
+# Kits liberados = status: released no kit.yaml.
+KITS=$(grep -l '^status: released' "$ROOT"/kits/*/kit.yaml | xargs -n1 dirname | xargs -n1 basename | tr '\n' ' ')
+echo "Kits liberados: $KITS (state: $STATE)"
+
+dart run "$ROOT/bin/madara.dart" create $KITS --state "$STATE" --yes --no-install
+
+for kit in $KITS; do
+  for dir in lib test assets; do
+    if [ -d "madara_kit/$kit/$dir" ]; then
+      mkdir -p "$dir"
+      cp -r "madara_kit/$kit/$dir/." "$dir/"
+    fi
+  done
+done
+
+# Pacotes pendentes (gerados com --no-install): instala de verdade aqui.
+for f in madara_kit/PACOTE_*.md; do
+  [ -e "$f" ] || continue
+  cmd=$(grep -m1 '^flutter pub add' "$f" || true)
+  [ -n "$cmd" ] && eval "$cmd"
+done
+rm -rf madara_kit
+
+flutter pub get
+if [ "$STATE" = "mobx" ] && grep -q mobx_codegen pubspec.yaml; then
+  dart run build_runner build -d
+fi
+flutter analyze
+flutter test

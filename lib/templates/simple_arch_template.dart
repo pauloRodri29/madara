@@ -461,5 +461,4 @@ class App extends StatelessWidget {
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
-String _pascal(String s) =>
-    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+String _pascal(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

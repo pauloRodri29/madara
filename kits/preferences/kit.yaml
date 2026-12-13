@@ -1,0 +1,5 @@
+name: preferences
+description: "AppPreferences (Hive) com chaves tipadas"
+status: waiting
+phase: 7
+requires: []

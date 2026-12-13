@@ -1,0 +1,5 @@
+name: card
+description: "AppCard e AnimatedCard"
+status: waiting
+phase: 6
+requires: [colors, motion]

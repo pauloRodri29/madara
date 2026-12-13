@@ -1,0 +1,39 @@
+name: kits
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  madara:
+    name: madara (dart analyze + dart test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.4
+          channel: stable
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed lib bin test
+      - run: dart analyze
+      - run: dart test
+
+  kits:
+    name: kits liberados no example (${{ matrix.state }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Fase 5: só o motion, sem variantes de estado; um job basta.
+        # Fase 7 (kits com state_variants): [mobx, getx, none].
+        state: [none]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.4
+          channel: stable
+      - run: dart pub get
+      - run: bash tool/check_kits.sh ${{ matrix.state }}

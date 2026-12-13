@@ -1,0 +1,5 @@
+name: font
+description: "AppFont e store de fonte"
+status: waiting
+phase: 7
+requires: [preferences]

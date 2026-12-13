@@ -1,0 +1,5 @@
+name: arch
+description: "Arquitetura base: main, app, errors, network, di, routes, features"
+status: waiting
+phase: 8
+requires: []

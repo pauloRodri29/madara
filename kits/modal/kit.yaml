@@ -1,0 +1,5 @@
+name: modal
+description: "AppModal, modais de escolha e popover"
+status: waiting
+phase: 6
+requires: [button, text, motion, colors]
