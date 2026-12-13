@@ -4,6 +4,36 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## Não lançado
 
+## 1.3.0 (fase 8)
+
+### Adicionado
+
+- Kit **arch**: `main.dart`, `app.dart` e o núcleo `lib/core/`:
+  - **errors:** `AppException`, `Failure` (`Failure.from`) e `guard`, que devolve `Either<Failure, T>` (dartz).
+  - **network:** `ApiClient` sobre o dio, com `API_URL` por `--dart-define`, token Bearer e mapeamento de erros.
+  - **routes:** `AppRoutes`.
+  - **di:** injeção.
+- Features de exemplo `auth` (login/logout) e `home` (lista). Cada uma tem `domain`, `data` (datasource remoto e fake) e `presentation`, com testes. Sem `API_URL`, o app roda com os fakes.
+- Variantes do arch nas três gerências:
+  - `none`: `AppDependencies` + go_router + `ChangeNotifier`.
+  - `getx`: `Bindings` + `GetPage` + `GetxController`.
+  - `mobx`: get_it + go_router + `Store`.
+- Comando **`madara create feature <nome>`**. Gera `madara_kit/feature_<nome>/` a partir do modelo `kits/arch/feature/`:
+  - estrutura `domain`, `data`, `presentation`, módulo e testes;
+  - o nome é trocado em caminhos, classes, rota e README;
+  - aceita `snake_case`, `camelCase`, `PascalCase` e `kebab-case`;
+  - usa a gerência gravada no `madara.yaml`.
+- `KitHook.doc`: um gerador pode ajustar o README do kit.
+- CI: o `check_kits.sh` também gera e cola uma feature (`order_item`) sobre o arch.
+
+### Alterado
+
+- Sem `--state`, a gerência sugerida é a do `madara_kit/madara.yaml` (quando já existe) antes da do pubspec.
+
+### Removido
+
+- Templates em string do fluxo antigo (`lib/templates/`) e `state_management_type.dart`. Eles não eram mais usados por nenhum comando.
+
 ## 1.2.0 (fase 7)
 
 ### Adicionado

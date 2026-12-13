@@ -9,8 +9,7 @@ Como o madara funciona por dentro, para quem vai ler ou alterar o código.
 - [5. Formatos de arquivo](#5-formatos-de-arquivo)
 - [6. Como o madara acha os kits instalado globalmente](#6-como-o-madara-acha-os-kits-instalado-globalmente)
 - [7. Testes e CI](#7-testes-e-ci)
-- [8. Código legado](#8-código-legado)
-- [9. Roteiro](#9-roteiro)
+- [8. Roteiro](#8-roteiro)
 
 ---
 
@@ -62,10 +61,10 @@ madara/
       madara_state.dart            leitura/escrita do madara_kit/madara.yaml
       package_installer.dart       flutter pub add, fvm, Windows, PACOTE_<nome>.md
       process_runner.dart          interface para processos externos
-      state_management_type.dart   LEGADO (só usado pelos templates; sai na fase 8)
-    templates/                 LEGADO: templates em string do fluxo antigo (sai na fase 8)
+      feature.dart                 nome da feature (create feature): snake, Pascal, camel, kebab, rótulo
   kits/
     aliases.yaml               atalhos (ui = colors text motion button card modal)
+    arch/feature/              modelo do `create feature` (feature sample_item, trocada pelo nome)
     <kit>/kit.yaml             manifesto do kit
     <kit>/doc.md               vira madara_kit/<kit>/README.md (seções 1 a 5)
     <kit>/files/               arquivos copiados (lib/, test/, assets/)
@@ -103,7 +102,7 @@ madara/
 | `KitRepository.load` | carrega `kits/`, `aliases.yaml` e a versão do `pubspec.yaml` | pastas sem `kit.yaml` são ignoradas |
 | `KitResolver.resolve` | atalhos, transitivas, ordem topológica | erros: kit desconhecido, ciclo, kit não liberado (direto ou como dependência, dizendo quem requer) |
 | `tokens.dart` | flags de token | placeholder tem de aparecer **exatamente uma vez**; os valores das flags são validados na etapa de decisões |
-| `KitHook` (`kit_hooks.dart`) | geração que não cabe em token | `check` nas decisões, `apply` depois de copiar; devolve avisos para o terminal e o README do kit |
+| `KitHook` (`kit_hooks.dart`) | geração que não cabe em token | `check` nas decisões, `apply` depois de copiar; devolve avisos para o terminal e o README do kit. `I18nKitHook` (`--langs`) e `FeatureKitHook` (troca `sample_item` pelo nome em caminhos e conteúdo; `doc()` renomeia o README) |
 | `i18n.dart` | motor do kit i18n e do `madara i18n` | `renderAppLanguage`, `renderTranslations`, `todoTranslations`; os arquivos do kit são a saída dele com `pt-BR,en-US` (há teste) |
 | `KitGenerator.create` | o `create` inteiro | seção 4 |
 | `MadaraState` | `madara.yaml` | escrito à mão (strings via `jsonEncode`, que são YAML válido) |
@@ -120,8 +119,9 @@ madara/
 1. Decisões
    ProjectDetector.detect ──► erro 1 se não for projeto Flutter
    kits pedidos (ou pergunta) ──► KitResolver.resolve ──► erro se desconhecido/ciclo/não liberado
+   `create feature <nome>`: em vez disso, um kit sintético feature_<nome> (kits/arch/feature, erro se o arch não estiver liberado)
    precisa de --state? (algum kit com state_variants ou packages_by_state)
-       └─ sem flag: sugere pelo pubspec e pergunta
+       └─ sem flag: sugere o state do madara.yaml, senão o do pubspec, e pergunta
    avisa flags de token sem kit
    MadaraState.load(madara_kit/)
    para cada kit já em madara_kit/: --force → substitui | pergunta | --yes → pula
@@ -237,20 +237,13 @@ Copia o `example/` para uma pasta temporária, gera todos os kits com `status: r
 
 ---
 
-## 8. Código legado
-
-- `lib/templates/*.dart` (~2.200 linhas) e `lib/engine/state_management_type.dart` são do fluxo antigo (`madara init`). Nada os chama. Ficam até a **fase 8**, quando o kit `arch` existir como arquivos reais, e então saem juntos.
-- Não adicione código novo que dependa deles.
-
----
-
-## 9. Roteiro
+## 8. Roteiro
 
 | Fase | Entrega | Status |
 |---|---|---|
 | 5 | CLI (`create`, `kits`, `status`, `deps`), validação, resolução, pacotes, `example/` + CI, kit `motion` | ✔ |
 | 6 | Kits de UI: `colors` → `text` → `button` → `card` → `modal` (atalho `ui`) | ✔ |
 | 7 | Configurações: `flags` → `preferences` → `font` → `i18n` (+ `madara i18n add-lang`/`sync`) → `theme`, nas 3 variantes de estado | ✔ |
-| 8 | `arch` e `madara create feature <nome>`; remoção dos templates legados | a fazer |
+| 8 | `arch` (errors, network com dio, di, rotas, features auth e home) e `madara create feature <nome>`, nas 3 variantes; remoção dos templates legados | ✔ |
 
 A origem do código dos kits das fases 6 e 7 é o projeto AmorimPCP, usado **só para leitura**. Toda adaptação (imports, remoção de dependências do app, layout) é feita na cópia para `kits/<kit>/`. **Nunca copie `constants/const.dart`** de lá: ele tem chave de API e URLs. O teste "nenhum arquivo de kit carrega dados do AmorimPCP" barra `apiKey`, `https://`, `allinsys` e `amorimpcp`.

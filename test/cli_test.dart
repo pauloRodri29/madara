@@ -49,20 +49,22 @@ void main() {
     expect(runner.calls, isEmpty); // motion não tem pacotes
   });
 
-  // Um kit ainda "esperando" no repositório real (muda a cada fase).
-  final waiting = KitRepository.load(madaraRoot)
-      .kits
-      .values
-      .where((k) => !k.isReleased)
-      .map((k) => k.name)
-      .firstOrNull;
-
+  // Todos os kits reais estão liberados: o "esperando" vem de um repositório
+  // falso.
   test('kit não liberado: código 1 sem criar nada', () async {
-    final app = flutterProject(tempDir());
-    expect(await madara(['create', waiting!, '--yes'], cwd: app), 1);
+    final base = tempDir();
+    final app = flutterProject(base);
+    final repo = fakeRepo(base, {'w': 'status: waiting\nphase: 9'});
+    final code = await MadaraCommandRunner(MadaraContext(
+      console: console,
+      processRunner: runner,
+      cwd: app,
+      loadRepo: () async => repo,
+    )).execute(['create', 'w', '--yes']);
+    expect(code, 1);
     expect(console.errors.toString(), contains('não liberados'));
     expect(Directory(p.join(app.path, 'madara_kit')).existsSync(), isFalse);
-  }, skip: waiting == null ? 'todos os kits estão liberados' : false);
+  });
 
   test('create ui gera os 6 kits de UI na ordem de colagem', () async {
     final app = flutterProject(tempDir());
@@ -132,10 +134,8 @@ void main() {
 
   test('kits lista liberados e esperando', () async {
     expect(await madara(['kits'], cwd: madaraRoot), 0);
-    expect(
-        console.output.toString(),
-        allOf(contains('✔ motion'), contains('✔ modal'),
-            waiting == null ? anything : contains('esperando (fase')));
+    expect(console.output.toString(),
+        allOf(contains('✔ motion'), contains('✔ modal'), contains('✔ arch')));
   });
 
   test('--state inválido é erro de uso (64)', () async {

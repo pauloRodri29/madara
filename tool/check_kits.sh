@@ -20,6 +20,12 @@ echo "Kits liberados: $KITS (state: $STATE)"
 # --font diferente do padrão da plataforma, para o teste de fumaça ver a troca.
 dart run "$ROOT/bin/madara.dart" create $KITS --state "$STATE" --font Inter --yes --no-install
 
+# Uma feature gerada sobre o arch (o nome troca em caminhos e conteúdo).
+if [ -d madara_kit/arch ]; then
+  dart run "$ROOT/bin/madara.dart" create feature order_item --state "$STATE" --yes --no-install
+  KITS="$KITS feature_order_item"
+fi
+
 for kit in $KITS; do
   for dir in lib test assets; do
     if [ -d "madara_kit/$kit/$dir" ]; then

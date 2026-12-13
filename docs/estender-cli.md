@@ -14,7 +14,6 @@ Leia antes a [Arquitetura](arquitetura.md), principalmente os [princípios](arqu
 - [8. Escrever fora da `madara_kit/`](#8-escrever-fora-da-madara_kit)
 - [9. Testes](#9-testes)
 - [10. Versão e release](#10-versão-e-release)
-- [11. Extensões já planejadas](#11-extensões-já-planejadas)
 
 ---
 
@@ -59,7 +58,6 @@ bash tool/check_kits.sh        # se mexeu em kits ou na geração
 | Processos só pelo `ProcessRunner` | testável; trata Windows (seção 7) |
 | Caminhos com `package:path` (`p.join`, `p.relative`) | Windows e Unix |
 | Textos para o usuário em **português**; mensagens de erro começam com `✗` e dizem o que fazer | consistência |
-| Nada novo dependendo de `lib/templates/` ou `state_management_type.dart` | legado da fase 8 |
 
 ---
 
@@ -300,12 +298,3 @@ Passos:
 
 Quem instala por git fixa a versão com `--git-ref v1.1.0`.
 
----
-
-## 11. Extensões já planejadas
-
-| Item | Onde encaixar |
-|---|---|
-| Kit `arch` (fase 8) | `kits/arch/` com `state_variants: true` (as três gerências, como os stores da fase 7) e `requires` conforme o que a arquitetura usar (`preferences`, `theme`, `i18n`) |
-| `madara create feature <nome>` (fase 8) | o `create` recebe kits como argumentos soltos, então `feature` precisa ser tratado no `CreateCommand.run` quando `rest.first == 'feature'`. Ele gera `madara_kit/feature_<nome>/lib/features/<nome>/{domain,data,presentation}` conforme `--state` |
-| Remover `lib/templates/` e `state_management_type.dart` | junto com o kit `arch` (fase 8) |
