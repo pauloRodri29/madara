@@ -1,8 +1,27 @@
 # madara
 
-CLI em Dart que gera kits Flutter (arquitetura, componentes e configurações) numa pasta `madara_kit/` do seu projeto, prontos para **copiar e colar**. O madara nunca escreve na `lib/` do projeto.
+CLI em Dart que gera **kits Flutter** (componentes, configurações centralizadas e, em breve, arquitetura) numa pasta `madara_kit/` dentro do seu projeto, prontos para **copiar e colar**.
+
+```
+cd meu_app
+madara create motion
+```
+
+```
+meu_app/
+  madara_kit/
+    README.md        ← ordem de colagem, pacotes pendentes, conflitos
+    motion/
+      README.md      ← como usar o kit
+      lib/core/motion/...
+      test/core/motion/...
+```
+
+Você copia `madara_kit/motion/lib/` e `test/` para o projeto e apaga a `madara_kit/`. O código colado passa a ser seu: o madara nunca escreve na `lib/` do projeto, não vira dependência do app e não acompanha o código depois de colado.
 
 ## Instalar
+
+Requer Dart 3.5+ (vem com o Flutter).
 
 ```
 git clone https://github.com/pauloRodri29/madara.git
@@ -10,31 +29,53 @@ cd madara
 dart pub global activate --source path .
 ```
 
-Ou direto do git, numa versão: `dart pub global activate --source git https://github.com/pauloRodri29/madara.git --git-ref vX.Y.Z`.
-
-## Usar
-
-Na **raiz** do projeto Flutter (o madara usa a pasta atual e não procura nas pastas acima):
+Ou uma versão fixa, direto do git:
 
 ```
-madara kits                 # lista os kits e quais estão liberados
-madara create motion        # gera madara_kit/motion/ + README geral
-madara status               # o que está na madara_kit/
-madara deps                 # tenta de novo os pacotes pendentes
+dart pub global activate --source git https://github.com/pauloRodri29/madara.git --git-ref vX.Y.Z
 ```
 
-Ou de qualquer lugar: `madara create motion --project C:\caminho\do\seu_app`.
+Se o comando `madara` não for encontrado, adicione a pasta de executáveis do pub ao PATH (no Windows: `%LOCALAPPDATA%\Pub\Cache\bin`; no Linux/macOS: `~/.pub-cache/bin`) ou use `dart pub global run madara <comando>`.
 
-Depois, siga `madara_kit/README.md`: ordem de colagem, pacotes pendentes e arquivos que já existem no projeto.
+## Comandos
 
-Flags úteis do `create`: `--yes` (aceita os padrões; kit já gerado é pulado), `--force` (substitui kits já gerados), `--no-install` (não roda `flutter pub add`), `--state mobx|getx|none`. Sem terminal interativo (CI), toda pergunta sem flag é erro com código 1.
+| Comando | Faz |
+|---|---|
+| `madara kits` | lista os kits, dependências, pacotes e quais estão liberados |
+| `madara create <kits…>` | gera os kits (e as dependências deles) na `madara_kit/` |
+| `madara status` | mostra o que está na `madara_kit/` e os pacotes pendentes |
+| `madara deps` | tenta de novo instalar os pacotes pendentes |
+| `madara help <comando>` | ajuda de um comando |
 
-## Desenvolvimento
+O madara trabalha na **pasta atual**, que precisa ser a raiz de um projeto Flutter (`pubspec.yaml` com `flutter: sdk: flutter`). Ele não procura nas pastas acima. Para apontar outro projeto: `--project <caminho>`.
+
+## Kits
+
+| Kit | Status | O que gera |
+|---|---|---|
+| `motion` | ✔ liberado | `AnimationSpeed`, `AppCurves`, `AppMotion` (escala global), presets fade/slide/scale/rotation |
+| `colors`, `text`, `button`, `card`, `modal` | fase 6 | componentes de UI (atalho `ui`) |
+| `flags`, `preferences`, `font`, `i18n`, `theme` | fase 7 | configurações centralizadas, com variantes MobX/GetX/nenhuma |
+| `arch` | fase 8 | arquitetura base (`main`, `app`, `di`, `routes`, `features`) |
+
+`madara kits` mostra a lista sempre atualizada.
+
+## Documentação
+
+| Documento | Para quem |
+|---|---|
+| [Guia de uso](docs/uso.md) | quem usa o madara num projeto Flutter: fluxo completo, flags, pacotes, CI, problemas comuns |
+| [Arquitetura](docs/arquitetura.md) | quem vai mexer no código do madara: módulos, fluxo do `create`, formatos de arquivo, decisões |
+| [Criar ou alterar um kit](docs/criar-kit.md) | passo a passo para adicionar um kit novo, tokens, variantes de estado, pacotes e liberação |
+| [Estender a CLI](docs/estender-cli.md) | novos comandos, flags, perguntas, testes, versões e releases |
+| [Histórico de versões](CHANGELOG.md) | o que mudou em cada versão |
+
+## Desenvolvimento rápido
 
 ```
-dart test                  # testes do madara
+dart pub get
 dart analyze
-bash tool/check_kits.sh    # gera os kits liberados no example/, cola, flutter analyze + test
+dart test                       # testes do madara
+bash tool/check_kits.sh         # cola os kits liberados no example/ e roda flutter analyze + test
+dart run bin/madara.dart kits   # roda a CLI sem instalar
 ```
-
-Cada kit vive em `kits/<kit>/` (`kit.yaml`, `doc.md`, `files/`, `variants/`). Um kit só é liberado (`status: released`) quando passa no `example/`.
