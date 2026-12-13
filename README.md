@@ -1,6 +1,6 @@
 # madara
 
-CLI em Dart que gera **kits Flutter** (componentes, configurações centralizadas e, em breve, arquitetura) numa pasta `madara_kit/` dentro do seu projeto, prontos para **copiar e colar**.
+CLI em Dart que gera **kits Flutter** (componentes, configurações centralizadas e arquitetura) numa pasta `madara_kit/` dentro do seu projeto, prontos para **copiar e colar**.
 
 ```
 cd meu_app
@@ -43,6 +43,7 @@ Se o comando `madara` não for encontrado, adicione a pasta de executáveis do p
 |---|---|
 | `madara kits` | lista os kits, dependências, pacotes e quais estão liberados |
 | `madara create <kits…>` | gera os kits (e as dependências deles) na `madara_kit/` |
+| `madara create feature <nome>` | gera uma feature nova (`domain`, `data`, `presentation`, testes) na estrutura do `arch` |
 | `madara status` | mostra o que está na `madara_kit/` e os pacotes pendentes |
 | `madara deps` | tenta de novo instalar os pacotes pendentes |
 | `madara i18n add-lang <idioma>` | gera o JSON de um idioma novo com as chaves do padrão e a linha do `AppLanguage` |
@@ -66,14 +67,21 @@ O madara trabalha na **pasta atual**, que precisa ser a raiz de um projeto Flutt
 | `theme` | ✔ liberado | `AppTheme` claro/escuro a partir do `colors`, `AppThemeMode` e store de tema salvo |
 | `font` | ✔ liberado | `AppFont` e store de fonte salvo; token `--font` |
 | `i18n` | ✔ liberado | `easy_localization` com acessores tipados, `AppLanguage` e store de idioma; idiomas por `--langs` |
-| `arch` | fase 8 | arquitetura base (`main`, `app`, `di`, `routes`, `features`) |
+| `arch` | ✔ liberado | arquitetura base: `main`, `app`, erros (`Failure` + `Either` do dartz), rede (`ApiClient` com dio), injeção, rotas (go_router; GetX: `GetPage`) e as features `auth` e `home` |
 
 Atalho: `madara create ui` = `colors text motion button card modal`. `madara kits` mostra a lista sempre atualizada.
 
-`theme`, `font` e `i18n` têm store em três gerências de estado (`--state mobx|getx|none`); os componentes não têm gerência de estado.
+`theme`, `font`, `i18n` e `arch` têm variantes nas três gerências de estado (`--state mobx|getx|none`); os componentes não têm gerência de estado.
 
 ```
 madara create ui i18n theme font flags --state none --langs pt-BR,en-US --font Inter
+```
+
+Com o `arch` colado, cada feature nova sai da mesma estrutura:
+
+```
+madara create arch --state none
+madara create feature pedidos      # usa a gerência gravada no madara_kit/madara.yaml
 ```
 
 ## Documentação

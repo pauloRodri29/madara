@@ -336,17 +336,27 @@ ui: [colors, text, motion, button, card, modal]
 Quando um kit depende de uma opção que não é um valor só (ex.: `--langs` gera um JSON por idioma e as linhas de um enum), o token não basta. Para isso existe o `generator:` no `kit.yaml`, que aponta para um `KitHook` em `lib/engine/kit_hooks.dart`:
 
 ```dart
-abstract interface class KitHook {
+abstract class KitHook {
   void check(CreateOptions o);                       // etapa de decisões: valida, lança MadaraException
   List<String> apply(Directory dest, CreateOptions o); // depois de copiar files/ e a variante, antes dos tokens
+  String doc(String doc, CreateOptions o) => doc;   // ajusta o doc.md antes de virar README (opcional)
 }
 
-const kitHooks = <String, KitHook>{'i18n': I18nKitHook()};
+const kitHooks = <String, KitHook>{
+  'i18n': I18nKitHook(),
+  'feature': FeatureKitHook(),
+};
 ```
 
 - `check` roda antes de qualquer escrita: um valor inválido não deixa nada pela metade.
 - `apply` recebe `madara_kit/<kit>/` já com os arquivos copiados e pode reescrevê-los, criar ou apagar arquivos. Os avisos que ele devolve aparecem no terminal e numa seção "Avisos da geração" do README do kit.
 - **Os arquivos em `files/` continuam sendo o resultado padrão.** No i18n, eles são a saída do gerador com `pt-BR,en-US`, e um teste (`i18n_test.dart`) confere isso. Assim o kit continua legível e testável no `check_kits.sh` como qualquer outro.
+- `doc` reescreve o `doc.md` antes do filtro dos blocos de gerência. O `FeatureKitHook` usa para trocar o nome no README.
 - Use com moderação: cada gerador é código do madara para manter. Se um token resolve, use token.
 
-Para um gerador novo: implemente o `KitHook`, registre no `kitHooks`, ponha `generator: <nome>` no `kit.yaml` e cubra `check`, `apply` e "arquivos do kit = saída padrão" em testes.
+Os dois geradores atuais:
+
+- **`i18n`** (`I18nKitHook`): `--langs` gera um JSON por idioma, o enum `AppLanguage` e o `AppTranslations`.
+- **`feature`** (`FeatureKitHook`): usado só pelo `madara create feature <nome>`, sobre o modelo em `kits/arch/feature/`. O modelo é uma feature chamada `sample_item`, escrita só nas cinco formas `SampleItem`, `sampleItem`, `sample_item`, `sample-item` e `Sample item`. O gerador troca todas pelo nome pedido, em caminhos, conteúdo e README. Ao mexer no modelo, use só essas formas: o `feature_test.dart` barra qualquer outro "sample".
+
+Para um gerador novo: estenda o `KitHook`, registre no `kitHooks`, ponha `generator: <nome>` no `kit.yaml` e cubra `check`, `apply` e "arquivos do kit = saída padrão" em testes.

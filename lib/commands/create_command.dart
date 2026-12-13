@@ -48,18 +48,28 @@ class CreateCommand extends MadaraCommand {
       'Gera kits na pasta madara_kit/ do projeto, com as dependências entre eles.';
 
   @override
-  String get arguments => '<kits…> [opções]';
+  String get arguments => '<kits…> [opções]  |  feature <nome> [opções]';
 
   @override
   String get usageFooter => 'Exemplos:\n'
       '  madara create motion\n'
       '  madara create motion --yes --no-install\n'
       '  madara create i18n theme font --state none --langs pt-BR,en-US --font Inter\n'
-      '  madara create motion --project C:\\caminho\\do\\seu_app';
+      '  madara create motion --project C:\\caminho\\do\\seu_app\n'
+      '  madara create arch --state none\n'
+      '  madara create feature pedidos   (feature nova no padrão do arch)';
 
   @override
   Future<int> run() async {
     final r = argResults!;
+    String? feature;
+    if (r.rest.isNotEmpty && r.rest.first == 'feature') {
+      if (r.rest.length != 2) {
+        usageException(
+            'Informe um nome (e só ele): madara create feature <nome>');
+      }
+      feature = r.rest[1];
+    }
     final repo = await ctx.repo();
     await KitGenerator(
       repo: repo,
@@ -67,7 +77,7 @@ class CreateCommand extends MadaraCommand {
       runner: ctx.processRunner,
       cwd: ctx.cwd,
     ).create(CreateOptions(
-      kits: r.rest,
+      kits: feature == null ? r.rest : const [],
       state: StateManagement.tryParse(r['state'] as String?),
       projectPath: r['project'] as String?,
       langs: (r['langs'] as String?)
@@ -82,6 +92,7 @@ class CreateCommand extends MadaraCommand {
       install: r['install'] as bool,
       force: r['force'] as bool,
       yes: r['yes'] as bool,
+      feature: feature,
     ));
     return 0;
   }

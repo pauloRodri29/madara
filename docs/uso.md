@@ -123,13 +123,14 @@ O README de cada kit tem sempre as mesmas seções:
 madara create motion
 madara create ui --primary "#02A2FF"        # atalho ui = colors text motion button card modal
 madara create i18n theme --state mobx --langs pt-BR,en-US
+madara create arch --state none
 madara create font --state none --font Inter
 ```
 
 | Flag | Efeito |
 |---|---|
 | `--project <caminho>` | projeto alvo; sem ela, a pasta atual |
-| `--state mobx\|getx\|none` | gerência de estado dos kits que têm variantes (`theme`, `font`, `i18n`; a arquitetura na fase 8). Sem a flag, o madara sugere pelo pubspec (`mobx` → MobX, `get` → GetX, senão nenhuma) e pede confirmação. Kits sem variantes ignoram |
+| `--state mobx\|getx\|none` | gerência de estado dos kits que têm variantes (`theme`, `font`, `i18n`, `arch`). Sem a flag, o madara sugere a gerência já gravada no `madara_kit/madara.yaml` ou, sem ela, a do pubspec (`mobx` → MobX, `get` → GetX, senão nenhuma) e pede confirmação. Kits sem variantes ignoram |
 | `--yes`, `-y` | aceita o padrão de toda pergunta (veja a seção 5) |
 | `--force` | substitui kits que já estão na `madara_kit/` sem perguntar |
 | `--no-install` | não roda `flutter pub add`; só gera os `PACOTE_<nome>.md` |
@@ -144,9 +145,33 @@ Sem kits (`madara create`), o madara pergunta quais gerar. O padrão é gerar to
 
 **Kit não liberado:** pedir um kit que ainda está "esperando", direto ou como dependência de outro, é erro. Nada é gerado, e a mensagem diz quais estão liberados.
 
+### `madara create feature <nome>`
+
+```
+madara create feature pedidos
+madara create feature order_item --state getx --yes
+```
+
+Gera uma feature nova na estrutura do `arch`, em `madara_kit/feature_<nome>/`:
+
+```
+lib/features/<nome>/
+  domain/        entidade, contrato do repositório, caso de uso (lista)
+  data/          model (fromJson/toJson), datasource remoto (dio) e fake, repositório
+  presentation/  controller/store da gerência, página, widget de lista
+  <nome>_module.dart
+test/features/<nome>/  testes do domínio e da página
+```
+
+- **Nome:** aceita `order_item`, `orderItem`, `OrderItem` ou `order-item` (todos viram `order_item` nos arquivos, `OrderItem` nas classes e `/order-item` na rota). Precisa começar com letra; palavras reservadas do Dart e `core`/`features` são recusadas.
+- **Requer o `arch` colado:** a feature usa `ApiClient`, `Failure`/`guard` e o `Either` do `lib/core/`.
+- **Gerência:** `--state`, ou a gravada no `madara.yaml` pelo `create arch`. Use a mesma do `arch`.
+- **Registro:** o README da feature mostra as linhas para pôr na injeção e nas rotas. O madara não edita os seus arquivos.
+- Aceita `--project`, `--yes`, `--force` e `--no-install`. Os pacotes são os do `arch`.
+
 ### Gerência de estado
 
-Os kits `theme`, `font` e `i18n` têm um store (tema, fonte e idioma escolhidos, salvos nas preferências) em três versões. O `--state` escolhe qual vem na `madara_kit/`, e o README do kit mostra só o exemplo dela:
+Os kits `theme`, `font` e `i18n` têm um store (tema, fonte e idioma escolhidos, salvos nas preferências) em três versões, e o `arch` tem injeção, rotas e controllers nas mesmas três (tabela abaixo). O `--state` escolhe qual vem na `madara_kit/`, e o README do kit mostra só o exemplo dela:
 
 | `--state` | Store | Na tela | Pacotes |
 |---|---|---|---|
@@ -157,6 +182,16 @@ Os kits `theme`, `font` e `i18n` têm um store (tema, fonte e idioma escolhidos,
 A API é a mesma nas três (`ThemeStore(prefs)`, `.mode`, `.themeMode`, `change(...)`), então trocar de gerência depois é trocar só o arquivo do store e o widget que escuta.
 
 Com **MobX**, os `.g.dart` não vêm no kit: depois de colar, rode `dart run build_runner build -d`.
+
+No `arch`, cada gerência muda injeção, rotas e controllers:
+
+| `--state` | Injeção | Rotas | Controller da feature |
+|---|---|---|---|
+| `none` | `AppDependencies` (classe com os módulos, passada ao `App`) | go_router (`buildRouter`) | `ChangeNotifier` |
+| `getx` | `Bindings` (`InitialBinding` e um por página) | `GetPage` (`AppPages`) | `GetxController` |
+| `mobx` | get_it (`setupInjection`) | go_router | `Store` |
+
+O `arch` traz `main.dart`, `app.dart` e `test/widget_test.dart`: colados, substituem os do `flutter create`. Sem `--dart-define=API_URL=…`, os datasources são fakes (login aceita qualquer e-mail válido com senha de 4+ caracteres), então o app roda sem servidor.
 
 ### Idiomas (`--langs`)
 
@@ -289,3 +324,5 @@ O script [`tool/check_kits.sh`](../tool/check_kits.sh) do repositório é um exe
 | O texto aparece como a chave (`common.confirm`) | Os JSONs não estão no `pubspec.yaml` (`flutter: assets: - assets/translations/`), ou falta a chave no JSON do idioma atual. |
 | A fonte não muda | A família do `AppFont` não está declarada no `pubspec.yaml` (ou o nome é diferente). Veja o README do kit `font`. |
 | `flutter analyze` acusa erros dentro da `madara_kit/` | A pasta foi gerada por uma versão anterior à 1.2.0, sem o `analysis_options.yaml`. Gere de novo (`--force`) ou apague a `madara_kit/` depois de colar. |
+| Feature colada com imports de `core/errors` ou `core/network` quebrados | A feature usa o núcleo do `arch`. Gere e cole o `arch` antes da primeira feature. |
+| Rota da feature não abre (`no routes for location`, `Route not found`) | Faltou registrar a página no router (`app_router.dart` ou `app_pages.dart`). O README da feature tem a linha. |

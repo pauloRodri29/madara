@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'console.dart';
+import 'feature.dart';
 import 'kit.dart';
 import 'kit_hooks.dart';
 import 'kit_repository.dart';
@@ -26,6 +27,7 @@ class CreateOptions {
     this.install = true,
     this.force = false,
     this.yes = false,
+    this.feature,
   });
 
   final List<String> kits;
@@ -38,6 +40,10 @@ class CreateOptions {
   final bool install;
   final bool force;
   final bool yes;
+
+  /// `madara create feature <nome>`: gera só a feature, a partir do modelo
+  /// do kit arch.
+  final String? feature;
 }
 
 /// Gera a `madara_kit/` de um projeto. Nunca escreve na `lib/` do projeto:
@@ -69,17 +75,21 @@ class KitGenerator {
     final prompter = Prompter(console, yes: o.yes);
 
     // ── 1. Decisões (todas antes de escrever qualquer arquivo) ─────────────
-    final requested = o.kits.isNotEmpty ? o.kits : _askKits(prompter);
-    final resolver = KitResolver(repo);
-    final kits = resolver.resolve(requested);
+    final output = project.kitOutput;
+    final madara = MadaraState.load(output);
+    final kits = o.feature != null
+        ? [_featureKit(o)]
+        : KitResolver(repo)
+            .resolve(o.kits.isNotEmpty ? o.kits : _askKits(prompter));
 
     final needsState = kits.any((k) => k.needsState);
     StateManagement? state = o.state;
     if (needsState && state == null) {
-      final suggestion = StateManagement.suggest(project.dependencies);
+      final suggestion = StateManagement.tryParse(madara.state) ??
+          StateManagement.suggest(project.dependencies);
       final options = {for (final s in StateManagement.values) s.name: s.label};
       state = StateManagement.tryParse(prompter.choose(
-        'Gerência de estado (sugerida pelo pubspec: ${suggestion.name})',
+        'Gerência de estado (sugerida: ${suggestion.name})',
         options,
         defaultKey: suggestion.name,
         flagHint: '--state mobx|getx|none (ou --yes para aceitar a sugestão)',
@@ -87,9 +97,6 @@ class KitGenerator {
     }
 
     _warnUnusedFlags(o, kits);
-
-    final output = project.kitOutput;
-    final madara = MadaraState.load(output);
 
     final toWrite = <Kit>[];
     final skipped = <Kit>[];
@@ -202,6 +209,46 @@ class KitGenerator {
     console.out('  Leia: ${p.join(output.path, 'README.md')}');
   }
 
+  /// O "kit" de `madara create feature <nome>`: o modelo em
+  /// `kits/arch/feature/`, com os pacotes do arch e o gerador `feature`. Não
+  /// puxa o arch (ele já foi colado antes).
+  Kit _featureKit(CreateOptions o) {
+    final arch = repo.kits['arch'];
+    if (arch == null || !arch.isReleased) {
+      throw const MadaraException(
+        '✗ madara create feature precisa do kit arch, que não está liberado '
+        'nesta versão.',
+      );
+    }
+    final name = featureNameFrom(o.feature!);
+    return Kit(
+      name: 'feature_${name.snake}',
+      description: 'Feature ${name.snake} (madara create feature)',
+      status: KitStatus.released,
+      phase: arch.phase,
+      requires: const [],
+      packageSet: arch.packageSet,
+      packagesByState: arch.packagesByState,
+      stateVariants: true,
+      tokens: const {},
+      dir: Directory(p.join(arch.dir.path, 'feature')),
+      generator: 'feature',
+    );
+  }
+
+  /// O `doc.md` do kit, ajustado pelo gerador dele (se houver).
+  String _doc(Kit kit, CreateOptions o) {
+    final doc = kit.docFile.readAsStringSync();
+    return kit.generator == null ? doc : kitHooks[kit.generator]!.doc(doc, o);
+  }
+
+  /// Descrição de um kit gerado (features não estão no repositório).
+  String _description(String name) =>
+      repo.kits[name]?.description ??
+      (name.startsWith('feature_')
+          ? 'Feature criada por madara create feature'
+          : '');
+
   List<String> _askKits(Prompter prompter) {
     final released = repo.released.map((k) => k.name).toList();
     if (released.isEmpty) {
@@ -267,7 +314,7 @@ class KitGenerator {
         p.posix.joinAll(p.split(p.relative(f.path, from: dest.path))),
     ]..sort();
     File(p.join(dest.path, 'README.md'))
-        .writeAsStringSync(_kitReadme(kit, files, state, now, notes));
+        .writeAsStringSync(_kitReadme(kit, o, files, state, now, notes));
     return notes;
   }
 
@@ -284,13 +331,14 @@ class KitGenerator {
 
   String _kitReadme(
     Kit kit,
+    CreateOptions o,
     List<String> files,
     StateManagement? state,
     String now,
     List<String> notes,
   ) {
     final doc = kit.docFile.existsSync()
-        ? filterStateBlocks(kit.docFile.readAsStringSync(), state).trimRight()
+        ? filterStateBlocks(_doc(kit, o), state).trimRight()
         : '# Kit ${kit.name}\n\n${kit.description}';
     final pkgs = kit.packagesFor(state);
     final b = StringBuffer(doc)
@@ -355,8 +403,7 @@ class KitGenerator {
       ..writeln('|---|---|---|---|');
     for (final name in order) {
       final g = madara.kits[name]!;
-      b.writeln(
-          '| [$name]($name/README.md) | ${repo.kits[name]?.description ?? ''} '
+      b.writeln('| [$name]($name/README.md) | ${_description(name)} '
           '| ${g.madaraVersion} | ${g.generatedAt} |');
     }
 
