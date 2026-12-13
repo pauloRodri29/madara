@@ -45,6 +45,7 @@ madara/
       kits_command.dart            lista o catálogo
       status_command.dart          lê madara.yaml
       deps_command.dart            reinstala pendentes
+      i18n_command.dart            i18n add-lang / sync (subcomandos)
     engine/                    motor (sem conhecer o pacote args)
       madara_exception.dart        erro esperado (mensagem + código de saída)
       console.dart                 Console (E/S) e Prompter (perguntas, --yes, sem terminal)
@@ -56,6 +57,8 @@ madara/
       kit_resolver.dart            atalhos, dependências transitivas, ordem, liberação
       tokens.dart                  flags de token, formatação, aplicação, validação
       kit_generator.dart           o create: decisões, escrita, pacotes, READMEs
+      kit_hooks.dart               passos extras de geração (generator: no kit.yaml)
+      i18n.dart                    tabela de idiomas, AppLanguage, JSONs, AppTranslations
       madara_state.dart            leitura/escrita do madara_kit/madara.yaml
       package_installer.dart       flutter pub add, fvm, Windows, PACOTE_<nome>.md
       process_runner.dart          interface para processos externos
@@ -69,11 +72,12 @@ madara/
     <kit>/variants/<state>/    sobreposição por gerência de estado
   example/                     app Flutter vazio; o CI cola os kits liberados aqui
   tool/check_kits.sh           gera + cola + flutter analyze + flutter test
+  tool/smoke/                  testes de fumaça (trocar idioma, tema e fonte), um por gerência
   test/                        testes do madara (dart test)
   .github/workflows/kits.yml   CI
 ```
 
-`kits/`, `example/` e `madara_kit/` ficam fora do `dart analyze` do madara (`analysis_options.yaml`): os arquivos dos kits importam Flutter, e o madara é Dart puro.
+`kits/`, `example/`, `madara_kit/` e `tool/smoke/` ficam fora do `dart analyze` do madara (`analysis_options.yaml`): os arquivos dos kits importam Flutter, e o madara é Dart puro.
 
 ---
 
@@ -98,7 +102,9 @@ madara/
 | `Kit.load` | lê e valida `kit.yaml` | erro "de desenvolvimento do madara" se o manifesto estiver errado |
 | `KitRepository.load` | carrega `kits/`, `aliases.yaml` e a versão do `pubspec.yaml` | pastas sem `kit.yaml` são ignoradas |
 | `KitResolver.resolve` | atalhos, transitivas, ordem topológica | erros: kit desconhecido, ciclo, kit não liberado (direto ou como dependência, dizendo quem requer) |
-| `tokens.dart` | flags de token | placeholder tem de aparecer **exatamente uma vez** |
+| `tokens.dart` | flags de token | placeholder tem de aparecer **exatamente uma vez**; os valores das flags são validados na etapa de decisões |
+| `KitHook` (`kit_hooks.dart`) | geração que não cabe em token | `check` nas decisões, `apply` depois de copiar; devolve avisos para o terminal e o README do kit |
+| `i18n.dart` | motor do kit i18n e do `madara i18n` | `renderAppLanguage`, `renderTranslations`, `todoTranslations`; os arquivos do kit são a saída dele com `pt-BR,en-US` (há teste) |
 | `KitGenerator.create` | o `create` inteiro | seção 4 |
 | `MadaraState` | `madara.yaml` | escrito à mão (strings via `jsonEncode`, que são YAML válido) |
 | `PackageInstaller` | pacotes | `command()` decide `flutter`/`fvm flutter` e a conversão `^` → faixa no Windows |
@@ -119,11 +125,13 @@ madara/
    avisa flags de token sem kit
    MadaraState.load(madara_kit/)
    para cada kit já em madara_kit/: --force → substitui | pergunta | --yes → pula
+   para cada kit a escrever: KitHook.check (ex.: --langs) e validação dos valores de token
    .gitignore sem madara_kit/ e sem recusa anterior: pergunta
 
 2. Escrita (só os kits "a escrever")
    apaga madara_kit/<kit>/ ─► copia files/ ─► sobrepõe variants/<state>/
-   aplica tokens das flags ─► README do kit = doc.md + seção 6 gerada
+   KitHook.apply (generator: do kit.yaml) ─► aplica tokens das flags
+   README do kit = doc.md (só os blocos da gerência escolhida) + avisos + seção 6 gerada
    atualiza madara.yaml (kits, versão, state) ─► .gitignore se aceito
 
 3. Pacotes (de TODOS os kits resolvidos, inclusive os pulados)
@@ -131,7 +139,7 @@ madara/
    atualiza a lista de pendentes no madara.yaml
 
 4. Saída
-   madara.yaml salvo ─► README geral refeito ─► resumo no terminal
+   madara.yaml e analysis_options.yaml salvos ─► README geral refeito ─► resumo no terminal
 ```
 
 O **README geral** é refeito a cada `create` e a cada `deps`, a partir do `madara.yaml` (todos os kits já gerados, não só os da última execução) e do disco. A seção "Já no projeto" compara cada arquivo de `madara_kit/<kit>/` com o mesmo caminho na raiz do projeto.
@@ -154,6 +162,7 @@ state_variants: false           # true: copia também variants/<state>/
 packages_by_state:              # pacotes extras conforme --state
   mobx: { packages: { mobx: ^2.3.0, flutter_mobx: ^2.2.0 }, dev_packages: { build_runner: ^2.4.0, mobx_codegen: ^2.6.0 } }
   getx: { packages: { get: ^4.6.0 } }
+generator: i18n                 # passo extra de geração (kit_hooks.dart)
 tokens:                         # flags que preenchem valores
   primary: { file: lib/core/theme/app_colors.dart, placeholder: "0xFF0B6BCB", format: color }
 ```
@@ -207,7 +216,8 @@ Consequência: com `--source path`, mudanças em `kits/` valem no próximo coman
 |---|---|
 | `project_detector_test.dart` | pasta sem pubspec, Dart puro, pubspec inválido, Flutter válido, subpasta (erro), `--project`, fvm |
 | `kit_resolver_test.dart` | ordem, repetidos, atalhos, ciclo, desconhecido, não liberado direto e transitivo |
-| `tokens_test.dart` | formatos, aplicação, placeholder ausente/repetido; **kits reais**: tokens válidos, `doc.md` e `files/` nos liberados, `requires` existentes, nada do AmorimPCP, nenhum `package:` de projeto |
+| `tokens_test.dart` | formatos, aplicação, placeholder ausente/repetido; **kits reais**: tokens válidos, `doc.md` e `files/` nos liberados, `requires` existentes, nada do AmorimPCP (em `files/` e `variants/`), `package:` só de flutter e dos pacotes do kit, kits com variantes nas três gerências |
+| `i18n_test.dart` | tabela de idiomas, `--langs`, `AppLanguage`, JSON, `AppTranslations` (getter, argumentos, plural, nomes), kit i18n igual à saída do gerador, blocos de gerência no `doc.md`, token de texto, `create i18n`/variantes, `i18n add-lang`/`sync` |
 | `kit_generator_test.dart` | geração completa, tokens, `--force`/`--yes`/pergunta, `.gitignore`, "já no projeto", variantes e sugestão de estado, pacotes que falham, `--no-install` |
 | `package_installer_test.dart` | `^` → faixa, comando por plataforma, fvm, limpeza do `PACOTE_*.md`, pacote já no pubspec |
 | `cli_test.dart` | códigos de saída e mensagens dos critérios de pronto, `status`, `deps`, `kits`, ajuda |
@@ -216,12 +226,12 @@ Os testes usam um `FakeConsole` (com ou sem terminal, com respostas prontas), um
 
 ### `tool/check_kits.sh` (kits num app real)
 
-Copia o `example/` para uma pasta temporária, gera todos os kits com `status: released`, cola `lib/`, `test/` e `assets/`, instala os pacotes pendentes, roda o `build_runner` quando o estado é MobX e, por fim, `flutter analyze` + `flutter test`. O repositório não é alterado.
+Copia o `example/` para uma pasta temporária, gera todos os kits com `status: released` (com `--font Inter`), cola `lib/`, `test/` e `assets/`, copia o teste de fumaça da gerência (`tool/smoke/smoke_<state>_test.dart`: monta um app com `EasyLocalization`, troca idioma, tema e fonte pelos stores e confere a tela e as preferências), instala os pacotes pendentes, roda o `build_runner` quando o estado é MobX e, por fim, `flutter analyze` + `flutter test`. O repositório não é alterado.
 
 ### CI (`.github/workflows/kits.yml`)
 
 - **madara:** `dart format --set-exit-if-changed`, `dart analyze`, `dart test`.
-- **kits:** `tool/check_kits.sh` numa matriz de gerência de estado. Na fase 5 a matriz é só `[none]`; quando existirem kits com `state_variants`, passa a ser `[mobx, getx, none]` (um job por variante, porque as variantes geram arquivos com os mesmos caminhos).
+- **kits:** `tool/check_kits.sh` numa matriz `[mobx, getx, none]` (um job por gerência, porque as variantes geram arquivos com os mesmos caminhos).
 
 **Regra de liberação:** um kit só recebe `status: released` quando passa no `check_kits.sh` em todas as variantes.
 
@@ -240,7 +250,7 @@ Copia o `example/` para uma pasta temporária, gera todos os kits com `status: r
 |---|---|---|
 | 5 | CLI (`create`, `kits`, `status`, `deps`), validação, resolução, pacotes, `example/` + CI, kit `motion` | ✔ |
 | 6 | Kits de UI: `colors` → `text` → `button` → `card` → `modal` (atalho `ui`) | ✔ |
-| 7 | Configurações: `flags` → `preferences` → `font` → `i18n` (+ `madara i18n add-lang`/`sync`) → `theme`, nas 3 variantes de estado | a fazer |
+| 7 | Configurações: `flags` → `preferences` → `font` → `i18n` (+ `madara i18n add-lang`/`sync`) → `theme`, nas 3 variantes de estado | ✔ |
 | 8 | `arch` e `madara create feature <nome>`; remoção dos templates legados | a fazer |
 
 A origem do código dos kits das fases 6 e 7 é o projeto AmorimPCP, usado **só para leitura**. Toda adaptação (imports, remoção de dependências do app, layout) é feita na cópia para `kits/<kit>/`. **Nunca copie `constants/const.dart`** de lá: ele tem chave de API e URLs. O teste "nenhum arquivo de kit carrega dados do AmorimPCP" barra `apiKey`, `https://`, `allinsys` e `amorimpcp`.

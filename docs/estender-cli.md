@@ -139,6 +139,29 @@ test('clean apaga a madara_kit/', () async {
 
 Inclua o comando na tabela do [README](../README.md#comandos), na seção 4 do [guia de uso](uso.md#4-comandos-e-flags) e no [CHANGELOG](../CHANGELOG.md).
 
+
+### 3.5 Comando com subcomandos
+
+Exemplo real: `madara i18n add-lang` e `madara i18n sync` (`lib/commands/i18n_command.dart`). O comando pai só registra os filhos e mostra a ajuda; cada filho é um `MadaraCommand` com o próprio `run`:
+
+```dart
+class I18nCommand extends MadaraCommand {
+  I18nCommand(super.ctx) {
+    addSubcommand(AddLangCommand(ctx));
+    addSubcommand(SyncCommand(ctx));
+  }
+  // name, description e um usage que lista os subcomandos
+}
+
+class SyncCommand extends MadaraCommand {
+  @override
+  String get invocation => 'madara i18n $name $arguments';   // o padrão diria só "madara sync"
+  // ...
+}
+```
+
+- `madara i18n` sem subcomando é erro de uso (código 64). O `MadaraCommand.usageException` troca a mensagem do `args` por português e usa a ajuda do comando.
+- Opções comuns aos filhos (`--project`, `--from`) ficam numa base abstrata (`_I18nSubcommand`).
 ---
 
 ## 4. Nova flag de token
@@ -173,7 +196,7 @@ O caminho de uma opção é: flag → `CreateOptions` → `KitGenerator`.
 4. Se a opção precisa sobreviver entre execuções, adicione um campo a `MadaraState` (leitura em `load`, escrita em `save`), com valor padrão para arquivos antigos.
 5. Teste em `test/kit_generator_test.dart`, que monta um `fakeRepo` com kits fictícios.
 
-Exemplo real: `--langs` já está em `CreateOptions.langs`. A fase 7 vai usá-la para gerar os JSONs do kit `i18n`.
+Exemplo real: `--langs` vai para `CreateOptions.langs`, é validada no `I18nKitHook.check` (etapa 1) e usada no `I18nKitHook.apply` (etapa 2). Quando a opção serve a um kit específico e gera arquivos, prefira um `KitHook` (veja [Criar ou alterar um kit › Geração em código](criar-kit.md#12-geração-em-código-generator)).
 
 ---
 
@@ -283,9 +306,6 @@ Quem instala por git fixa a versão com `--git-ref v1.1.0`.
 
 | Item | Onde encaixar |
 |---|---|
-| Kits de configuração (fase 7) | só `kits/<kit>/` ([Criar ou alterar um kit](criar-kit.md)). O código vem do AmorimPCP, usado só para leitura, adaptado na cópia |
-| Matriz de CI `[mobx, getx, none]` | `.github/workflows/kits.yml`, quando o primeiro kit com `state_variants` for liberado |
-| `madara i18n add-lang <tag>` e `madara i18n sync` | um comando `i18n` com subcomandos (`addSubcommand`) em `lib/commands/`. Ele lê `<projeto>/assets/translations/*.json` e escreve **só** em `madara_kit/i18n/` |
-| Geração dos JSONs e do `AppLanguage` a partir de `--langs` | etapa 2 do `KitGenerator`, como um passo do kit `i18n` depois da cópia (o que for gerado dinamicamente deve ser mínimo e documentado) |
+| Kit `arch` (fase 8) | `kits/arch/` com `state_variants: true` (as três gerências, como os stores da fase 7) e `requires` conforme o que a arquitetura usar (`preferences`, `theme`, `i18n`) |
 | `madara create feature <nome>` (fase 8) | o `create` recebe kits como argumentos soltos, então `feature` precisa ser tratado no `CreateCommand.run` quando `rest.first == 'feature'`. Ele gera `madara_kit/feature_<nome>/lib/features/<nome>/{domain,data,presentation}` conforme `--state` |
 | Remover `lib/templates/` e `state_management_type.dart` | junto com o kit `arch` (fase 8) |

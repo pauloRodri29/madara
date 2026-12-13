@@ -9,6 +9,7 @@ import '../engine/madara_exception.dart';
 import '../engine/process_runner.dart';
 import 'create_command.dart';
 import 'deps_command.dart';
+import 'i18n_command.dart';
 import 'kits_command.dart';
 import 'status_command.dart';
 
@@ -68,6 +69,13 @@ abstract class MadaraCommand extends Command<int> {
 
   @override
   void printUsage() => ctx.console.out(usage);
+
+  /// Erros de uso com a ajuda em português.
+  @override
+  Never usageException(String message) => throw UsageException(
+      message.replaceFirstMapped(RegExp(r'^Missing subcommand for "(.+)"\.$'),
+          (m) => 'Falta o subcomando de "${m[1]}".'),
+      usage);
 }
 
 class MadaraCommandRunner extends CommandRunner<int> {
@@ -79,6 +87,7 @@ class MadaraCommandRunner extends CommandRunner<int> {
     addCommand(KitsCommand(ctx));
     addCommand(StatusCommand(ctx));
     addCommand(DepsCommand(ctx));
+    addCommand(I18nCommand(ctx));
   }
 
   final MadaraContext ctx;

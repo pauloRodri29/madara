@@ -17,7 +17,8 @@ rm -rf .dart_tool build madara_kit
 KITS=$(grep -l '^status: released' "$ROOT"/kits/*/kit.yaml | xargs -n1 dirname | xargs -n1 basename | tr '\n' ' ')
 echo "Kits liberados: $KITS (state: $STATE)"
 
-dart run "$ROOT/bin/madara.dart" create $KITS --state "$STATE" --yes --no-install
+# --font diferente do padrão da plataforma, para o teste de fumaça ver a troca.
+dart run "$ROOT/bin/madara.dart" create $KITS --state "$STATE" --font Inter --yes --no-install
 
 for kit in $KITS; do
   for dir in lib test assets; do
@@ -27,6 +28,12 @@ for kit in $KITS; do
     fi
   done
 done
+
+# Teste de fumaça (trocar idioma, tema e fonte na tela), quando os três kits
+# estão liberados.
+if [ -d lib/core/theme ] && [ -d lib/core/font ] && [ -d lib/core/localization ]; then
+  cp "$ROOT/tool/smoke/smoke_support.dart" "$ROOT/tool/smoke/smoke_${STATE}_test.dart" test/
+fi
 
 # Pacotes pendentes (gerados com --no-install): instala de verdade aqui.
 for f in madara_kit/PACOTE_*.md; do

@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 
 import 'console.dart';
 import 'kit.dart';
+import 'kit_hooks.dart';
 import 'kit_repository.dart';
 import 'kit_resolver.dart';
 import 'madara_exception.dart';
@@ -106,6 +107,14 @@ class KitGenerator {
       );
       (answer == 's' ? toWrite : skipped).add(kit);
     }
+    for (final kit in toWrite) {
+      if (kit.generator != null) kitHooks[kit.generator]!.check(o);
+      // Valores das flags de token: erro aqui, antes de escrever qualquer kit.
+      for (final spec in kit.tokens.values) {
+        final raw = o.tokens[spec.flag];
+        if (raw != null) formatTokenValue(spec, raw);
+      }
+    }
 
     final gitignore = File(p.join(project.root.path, '.gitignore'));
     var addGitignore = false;
@@ -122,8 +131,9 @@ class KitGenerator {
 
     // ── 2. Escrita ─────────────────────────────────────────────────────────
     final now = _clock().toIso8601String().split('.').first;
+    final notes = <String>[];
     for (final kit in toWrite) {
-      _writeKit(kit, output, state, o.tokens, now);
+      notes.addAll(_writeKit(kit, output, state, o, now));
       madara.kits[kit.name] = GeneratedKit(
         name: kit.name,
         madaraVersion: repo.version,
@@ -167,11 +177,15 @@ class KitGenerator {
     }
 
     madara.save(output);
+    _writeAnalysisOptions(output);
     writeGeneralReadme(project, madara);
 
     // ── 4. Resumo ──────────────────────────────────────────────────────────
     console.out();
     console.out('✔ Gerados: ${_names(toWrite)}');
+    for (final note in notes) {
+      console.out('  ⚠ $note');
+    }
     if (skipped.isNotEmpty) {
       console.out('  Pulados (já existiam): ${_names(skipped)}');
     }
@@ -213,30 +227,31 @@ class KitGenerator {
     }
   }
 
-  void _writeKit(
+  /// Grava `madara_kit/<kit>/`; devolve os avisos do gerador do kit.
+  List<String> _writeKit(
     Kit kit,
     Directory output,
     StateManagement? state,
-    Map<String, String> tokenValues,
+    CreateOptions o,
     String now,
   ) {
     final dest = Directory(p.join(output.path, kit.name));
     if (dest.existsSync()) dest.deleteSync(recursive: true);
     dest.createSync(recursive: true);
 
-    final files = <String>[];
-    if (kit.filesDir.existsSync()) files.addAll(_copyTree(kit.filesDir, dest));
+    if (kit.filesDir.existsSync()) _copyTree(kit.filesDir, dest);
     if (kit.stateVariants &&
         state != null &&
         kit.variantDir(state).existsSync()) {
-      for (final f in _copyTree(kit.variantDir(state), dest)) {
-        if (!files.contains(f)) files.add(f);
-      }
+      _copyTree(kit.variantDir(state), dest);
     }
-    files.sort();
+
+    final notes = kit.generator == null
+        ? const <String>[]
+        : kitHooks[kit.generator]!.apply(dest, o);
 
     for (final spec in kit.tokens.values) {
-      final raw = tokenValues[spec.flag];
+      final raw = o.tokens[spec.flag];
       if (raw == null) continue;
       final file = File(p.join(dest.path, spec.file));
       file.writeAsStringSync(applyToken(
@@ -247,22 +262,24 @@ class KitGenerator {
       ));
     }
 
+    final files = [
+      for (final f in dest.listSync(recursive: true).whereType<File>())
+        p.posix.joinAll(p.split(p.relative(f.path, from: dest.path))),
+    ]..sort();
     File(p.join(dest.path, 'README.md'))
-        .writeAsStringSync(_kitReadme(kit, files, state, now));
+        .writeAsStringSync(_kitReadme(kit, files, state, now, notes));
+    return notes;
   }
 
-  /// Copia [from] para [to]; devolve os caminhos relativos (com `/`).
-  List<String> _copyTree(Directory from, Directory to) {
-    final out = <String>[];
+  /// Copia [from] para [to].
+  void _copyTree(Directory from, Directory to) {
     for (final entity in from.listSync(recursive: true)) {
       if (entity is! File) continue;
       final rel = p.relative(entity.path, from: from.path);
       final target = File(p.join(to.path, rel));
       target.parent.createSync(recursive: true);
       entity.copySync(target.path);
-      out.add(p.posix.joinAll(p.split(rel)));
     }
-    return out;
   }
 
   String _kitReadme(
@@ -270,14 +287,25 @@ class KitGenerator {
     List<String> files,
     StateManagement? state,
     String now,
+    List<String> notes,
   ) {
     final doc = kit.docFile.existsSync()
-        ? kit.docFile.readAsStringSync().trimRight()
+        ? filterStateBlocks(kit.docFile.readAsStringSync(), state).trimRight()
         : '# Kit ${kit.name}\n\n${kit.description}';
     final pkgs = kit.packagesFor(state);
     final b = StringBuffer(doc)
       ..writeln()
-      ..writeln()
+      ..writeln();
+    if (notes.isNotEmpty) {
+      b
+        ..writeln('## Avisos da geração')
+        ..writeln();
+      for (final n in notes) {
+        b.writeln('- $n');
+      }
+      b.writeln();
+    }
+    b
       ..writeln('## 6. Arquivos criados, pacotes e versão do madara')
       ..writeln()
       ..writeln('Arquivos:')
@@ -317,7 +345,9 @@ class KitGenerator {
       ..writeln('# madara_kit')
       ..writeln()
       ..writeln('Gerado pelo madara ${repo.version} para **${project.name}**. '
-          'Esta pasta é só de saída: copie cada kit para o projeto e depois apague-a.')
+          'Esta pasta é só de saída: copie cada kit para o projeto e depois apague-a. '
+          'O `analysis_options.yaml` daqui tira a pasta do `flutter analyze` do projeto '
+          '(os testes de um kit só compilam depois de colar os kits que ele requer).')
       ..writeln()
       ..writeln('## Kits gerados')
       ..writeln()
@@ -436,6 +466,18 @@ class KitGenerator {
     return [...ordered, ...names.where((n) => !repo.kits.containsKey(n))];
   }
 
+  /// A `madara_kit/` fica dentro do projeto, mas os kits só compilam depois
+  /// de colados: este arquivo tira a pasta do `flutter analyze`.
+  static void _writeAnalysisOptions(Directory output) {
+    File(p.join(output.path, 'analysis_options.yaml')).writeAsStringSync(
+      '# Gerado pelo madara: a madara_kit/ fica fora do flutter analyze do\n'
+      '# projeto (os kits só compilam depois de colados).\n'
+      'analyzer:\n'
+      '  exclude:\n'
+      '    - "**"\n',
+    );
+  }
+
   static bool _gitignoreHasKit(File gitignore) {
     if (!gitignore.existsSync()) return false;
     return gitignore.readAsLinesSync().map((l) => l.trim()).any((l) =>
@@ -456,3 +498,15 @@ class KitGenerator {
   static String _names(List<Kit> kits) =>
       kits.isEmpty ? 'nenhum' : kits.map((k) => k.name).join(', ');
 }
+
+final _stateBlock = RegExp(
+  r'<!-- state:([a-z,]+) -->\r?\n?([\s\S]*?)<!-- /state -->\r?\n?',
+);
+
+/// Mantém no `doc.md` só os blocos `<!-- state:mobx,getx --> … <!-- /state -->`
+/// da gerência [state] (sem gerência, mantém todos).
+String filterStateBlocks(String doc, StateManagement? state) =>
+    doc.replaceAllMapped(_stateBlock, (m) {
+      if (state == null || m[1]!.split(',').contains(state.name)) return m[2]!;
+      return '';
+    });

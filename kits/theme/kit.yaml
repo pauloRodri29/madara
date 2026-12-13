@@ -1,5 +1,16 @@
 name: theme
-description: "AppThemeMode, AppTheme e store de tema"
-status: waiting
+description: "AppThemeMode (claro/escuro/sistema), AppTheme e store de tema salvo nas preferências"
+status: released
 phase: 7
 requires: [colors, preferences]
+packages: {}
+dev_packages: {}
+state_variants: true
+packages_by_state:
+  mobx:
+    packages: { mobx: ^2.6.1, flutter_mobx: ^2.3.0 }
+    dev_packages: { build_runner: ^2.15.1, mobx_codegen: ^2.7.8 }
+  getx:
+    packages: { get: ^4.7.3 }
+  none: {}
+tokens: {}

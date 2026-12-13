@@ -81,6 +81,8 @@ Depois de colar, pode apagar a `madara_kit/` (ela já entra no `.gitignore`).
 <projeto>/madara_kit/
   README.md          índice, ORDEM DE COLAGEM, gerência de estado, pacotes pendentes,
                      passo do build_runner (MobX), arquivos "já no projeto"
+  analysis_options.yaml  tira a madara_kit/ do flutter analyze do projeto (os testes de um
+                     kit só compilam depois de colar os kits que ele requer)
   madara.yaml        estado da pasta: kits gerados, versão do madara, gerência de estado,
                      pacotes pendentes (lido por status/deps; não edite)
   PACOTE_<nome>.md   só se um pacote não instalou: comando exato, trecho do pubspec, erro
@@ -121,12 +123,13 @@ O README de cada kit tem sempre as mesmas seções:
 madara create motion
 madara create ui --primary "#02A2FF"        # atalho ui = colors text motion button card modal
 madara create i18n theme --state mobx --langs pt-BR,en-US
+madara create font --state none --font Inter
 ```
 
 | Flag | Efeito |
 |---|---|
 | `--project <caminho>` | projeto alvo; sem ela, a pasta atual |
-| `--state mobx\|getx\|none` | gerência de estado dos kits que têm variantes (stores de preferência, arquitetura). Sem a flag, o madara sugere pelo pubspec (`mobx` → MobX, `get` → GetX, senão nenhuma) e pede confirmação. Kits sem variantes ignoram |
+| `--state mobx\|getx\|none` | gerência de estado dos kits que têm variantes (`theme`, `font`, `i18n`; a arquitetura na fase 8). Sem a flag, o madara sugere pelo pubspec (`mobx` → MobX, `get` → GetX, senão nenhuma) e pede confirmação. Kits sem variantes ignoram |
 | `--yes`, `-y` | aceita o padrão de toda pergunta (veja a seção 5) |
 | `--force` | substitui kits que já estão na `madara_kit/` sem perguntar |
 | `--no-install` | não roda `flutter pub add`; só gera os `PACOTE_<nome>.md` |
@@ -135,11 +138,36 @@ madara create i18n theme --state mobx --langs pt-BR,en-US
 | `--radius <n>` | raio base do kit `colors` |
 | `--langs pt-BR,en-US` | idiomas do kit `i18n`; o primeiro é o padrão |
 
-Uma flag de token sem o kit correspondente (ex.: `--primary` sem `colors`) só gera um aviso.
+Uma flag de token sem o kit correspondente (ex.: `--primary` sem `colors`) só gera um aviso. Um valor inválido (cor fora de `"#RRGGBB"`, idioma fora de `idioma-PAÍS`, fonte com aspas) é erro antes de gerar qualquer coisa.
 
 Sem kits (`madara create`), o madara pergunta quais gerar. O padrão é gerar todos os liberados.
 
 **Kit não liberado:** pedir um kit que ainda está "esperando", direto ou como dependência de outro, é erro. Nada é gerado, e a mensagem diz quais estão liberados.
+
+### Gerência de estado
+
+Os kits `theme`, `font` e `i18n` têm um store (tema, fonte e idioma escolhidos, salvos nas preferências) em três versões. O `--state` escolhe qual vem na `madara_kit/`, e o README do kit mostra só o exemplo dela:
+
+| `--state` | Store | Na tela | Pacotes |
+|---|---|---|---|
+| `none` | `ChangeNotifier` | `ListenableBuilder` | nenhum |
+| `getx` | `GetxController` com `.obs` | `Obx` | `get` |
+| `mobx` | `Store` com `@observable`/`@action` | `Observer` | `mobx`, `flutter_mobx`; dev: `build_runner`, `mobx_codegen` |
+
+A API é a mesma nas três (`ThemeStore(prefs)`, `.mode`, `.themeMode`, `change(...)`), então trocar de gerência depois é trocar só o arquivo do store e o widget que escuta.
+
+Com **MobX**, os `.g.dart` não vêm no kit: depois de colar, rode `dart run build_runner build -d`.
+
+### Idiomas (`--langs`)
+
+`--langs pt-BR,en-US,es-ES` gera um JSON por idioma e as linhas do `AppLanguage`; o **primeiro** é o idioma padrão (inicial e reserva). Sem a flag: `pt-BR,en-US`.
+
+- Formato `idioma-PAÍS` (`pt_br` também vale).
+- Nome e bandeira vêm de uma tabela interna (pt-BR, pt-PT, en-US, en-GB, es-ES, es-MX, fr-FR, de-DE, it-IT, ja-JP, zh-CN, ko-KR). Fora dela, o nome é o código, a bandeira é 🌐 e os textos vêm com `TODO:`; o terminal e o README do kit avisam.
+
+### Fonte (`--font`)
+
+`--font Inter` grava a família no `AppFont` (`appFontFamily`). O madara **não** traz os arquivos da fonte: coloque os `.ttf` em `assets/fonts/` e declare a família no `pubspec.yaml` (o README do kit `font` tem o trecho). Sem a flag, a família é `Roboto` (a padrão do Material).
 
 ### `madara kits`
 
@@ -152,6 +180,30 @@ Mostra os kits na `madara_kit/` com a versão do madara e a data em que foram ge
 ### `madara deps [--project]`
 
 Tenta de novo cada pacote pendente. Os que instalarem saem do `madara.yaml` e têm o `PACOTE_<nome>.md` apagado. Sai com código 1 se ainda sobrar algum.
+
+### `madara i18n add-lang <idioma> [--project] [--from]`
+
+Prepara um idioma novo sem tocar no projeto:
+
+```
+madara i18n add-lang es-ES
+```
+
+1. Lê o JSON do idioma padrão em `assets/translations/` do projeto (ou o da `madara_kit/i18n/`, se o projeto ainda não tiver).
+2. Gera `madara_kit/i18n/assets/translations/es-ES.json` com as mesmas chaves. Os valores vêm como `TODO: <texto do padrão>`; as chaves iniciais (`common.confirm`, `cancel`, `close`) já vêm traduzidas para os idiomas da tabela.
+3. Imprime a linha para colar no `AppLanguage`.
+
+O idioma padrão é o `fallback` do `AppLanguage` do projeto; `--from pt-BR` escolhe outro. Idioma que o projeto já tem é erro.
+
+### `madara i18n sync [--project] [--from]`
+
+Depois de mudar os JSONs de `assets/translations/`:
+
+```
+madara i18n sync
+```
+
+Gera `madara_kit/i18n/lib/core/localization/app_translations.dart` com um acessor por chave do JSON padrão (texto vira getter, `{nome}` vira parâmetro, objeto `one`/`other` vira plural) e avisa das chaves que faltam ou sobram em cada idioma. Substitua o arquivo do projeto pelo gerado.
 
 ### Códigos de saída
 
@@ -233,3 +285,7 @@ O script [`tool/check_kits.sh`](../tool/check_kits.sh) do repositório é um exe
 | `madara: command not found` | A pasta de executáveis do pub não está no PATH. Veja o [README](../README.md#instalar) ou use `dart pub global run madara`. |
 | `✗ Não foi possível localizar a instalação do madara` | A instalação global quebrou (pasta movida ou apagada). Rode o `dart pub global activate` de novo. |
 | Testes colados falham com import | Os testes do kit esperam `test/core/<kit>/` e `lib/core/<kit>/`. Cole respeitando os caminhos. |
+| `Target of URI hasn't been generated: '….g.dart'` | Gerência MobX: rode `dart run build_runner build -d` depois de colar. |
+| O texto aparece como a chave (`common.confirm`) | Os JSONs não estão no `pubspec.yaml` (`flutter: assets: - assets/translations/`), ou falta a chave no JSON do idioma atual. |
+| A fonte não muda | A família do `AppFont` não está declarada no `pubspec.yaml` (ou o nome é diferente). Veja o README do kit `font`. |
+| `flutter analyze` acusa erros dentro da `madara_kit/` | A pasta foi gerada por uma versão anterior à 1.2.0, sem o `analysis_options.yaml`. Gere de novo (`--force`) ou apague a `madara_kit/` depois de colar. |

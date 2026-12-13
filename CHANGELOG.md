@@ -4,6 +4,27 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## Não lançado
 
+## 1.2.0 (fase 7)
+
+### Adicionado
+
+- Kit **flags**: `FeatureFlags` + `AppFeature`, features ligadas por `--dart-define=FEATURES` (`all` liga todas), `logStatus` e `debugSet` para testes.
+- Kit **preferences**: `AppPreferences` no Hive (`hive_ce`), chaves tipadas `PrefKey<T>`, registro central `AppPrefKeys` e `AppPreferences.memory()` para testes.
+- Kit **theme**: `AppTheme` (claro/escuro a partir do `colors`, com `fontFamily` e `custom`), `AppThemeMode` e `ThemeStore`.
+- Kit **font**: `AppFont` (fonte do app e da plataforma) e `FontStore`. Token `--font`.
+- Kit **i18n**: `easy_localization`, `AppLanguage` gerado por `--langs` (tabela interna de nome e bandeira; fora dela, 🌐 e `TODO:`), JSONs com o esquema inicial, `AppTranslations` com acessores tipados, `LanguageStore` e teste de esquema.
+- `ThemeStore`, `FontStore` e `LanguageStore` nas três gerências de estado (`--state mobx|getx|none`), com a mesma API.
+- Comandos `madara i18n add-lang <idioma>` (JSON do idioma novo com as chaves do padrão e a linha do `AppLanguage`) e `madara i18n sync` (`AppTranslations` a partir dos JSONs do projeto, com aviso de chaves diferentes). Escrevem só em `madara_kit/i18n/`.
+- `generator:` no `kit.yaml` e `KitHook`: passo extra de geração em código para o que não cabe em token.
+- Blocos `<!-- state:… -->` no `doc.md`: o README do kit mostra só a gerência escolhida.
+- `madara_kit/analysis_options.yaml`: a pasta de saída fica fora do `flutter analyze` do projeto.
+- CI: matriz `[mobx, getx, none]` e teste de fumaça por gerência (troca idioma, tema e fonte na tela).
+
+### Corrigido
+
+- Valor inválido de flag de token (ex.: `--primary` fora de `#RRGGBB`) era detectado só durante a escrita, depois de outros kits já gerados. Agora é erro antes de escrever qualquer coisa.
+- `madara <comando>` sem subcomando mostrava a mensagem do `args` em inglês.
+
 ## 1.1.0 (fase 6)
 
 ### Adicionado

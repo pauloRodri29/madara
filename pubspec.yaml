@@ -1,6 +1,6 @@
 name: madara
 description: CLI que gera kits Flutter (arquitetura, componentes e configurações) prontos para copiar e colar.
-version: 1.1.0
+version: 1.2.0
 repository: https://github.com/pauloRodri29/madara
 
 environment:

@@ -36,6 +36,10 @@ void main() {
     final app = flutterProject(tempDir());
     expect(await madara(['create', 'motion', '--yes'], cwd: app), 0);
     expect(File(p.join(app.path, 'madara_kit/README.md')).existsSync(), isTrue);
+    expect(
+        File(p.join(app.path, 'madara_kit/analysis_options.yaml'))
+            .readAsStringSync(),
+        contains('"**"'));
     expect(File(p.join(app.path, 'madara_kit/motion/README.md')).existsSync(),
         isTrue);
     expect(

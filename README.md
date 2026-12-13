@@ -45,6 +45,8 @@ Se o comando `madara` não for encontrado, adicione a pasta de executáveis do p
 | `madara create <kits…>` | gera os kits (e as dependências deles) na `madara_kit/` |
 | `madara status` | mostra o que está na `madara_kit/` e os pacotes pendentes |
 | `madara deps` | tenta de novo instalar os pacotes pendentes |
+| `madara i18n add-lang <idioma>` | gera o JSON de um idioma novo com as chaves do padrão e a linha do `AppLanguage` |
+| `madara i18n sync` | gera o `AppTranslations` a partir dos JSONs do projeto e confere as chaves |
 | `madara help <comando>` | ajuda de um comando |
 
 O madara trabalha na **pasta atual**, que precisa ser a raiz de um projeto Flutter (`pubspec.yaml` com `flutter: sdk: flutter`). Ele não procura nas pastas acima. Para apontar outro projeto: `--project <caminho>`.
@@ -59,10 +61,20 @@ O madara trabalha na **pasta atual**, que precisa ser a raiz de um projeto Flutt
 | `button` | ✔ liberado | `AppButton` (texto, ícone, ícone + texto, tile, campo, voltar) com estilos por tom e variante |
 | `card` | ✔ liberado | `AppCard` com estados de seleção, `AnimatedCard` |
 | `modal` | ✔ liberado | `AppModal` (dialog, sheet, popover, confirmar, aviso, escolha), `AppChoiceGroup` |
-| `flags`, `preferences`, `font`, `i18n`, `theme` | fase 7 | configurações centralizadas, com variantes MobX/GetX/nenhuma |
+| `flags` | ✔ liberado | `FeatureFlags` + `AppFeature`: features ligadas por `--dart-define=FEATURES` |
+| `preferences` | ✔ liberado | `AppPreferences` (Hive) com chaves tipadas `PrefKey<T>` e versão em memória para testes |
+| `theme` | ✔ liberado | `AppTheme` claro/escuro a partir do `colors`, `AppThemeMode` e store de tema salvo |
+| `font` | ✔ liberado | `AppFont` e store de fonte salvo; token `--font` |
+| `i18n` | ✔ liberado | `easy_localization` com acessores tipados, `AppLanguage` e store de idioma; idiomas por `--langs` |
 | `arch` | fase 8 | arquitetura base (`main`, `app`, `di`, `routes`, `features`) |
 
 Atalho: `madara create ui` = `colors text motion button card modal`. `madara kits` mostra a lista sempre atualizada.
+
+`theme`, `font` e `i18n` têm store em três gerências de estado (`--state mobx|getx|none`); os componentes não têm gerência de estado.
+
+```
+madara create ui i18n theme font flags --state none --langs pt-BR,en-US --font Inter
+```
 
 ## Documentação
 
@@ -80,6 +92,6 @@ Atalho: `madara create ui` = `colors text motion button card modal`. `madara kit
 dart pub get
 dart analyze
 dart test                       # testes do madara
-bash tool/check_kits.sh         # cola os kits liberados no example/ e roda flutter analyze + test
+bash tool/check_kits.sh none    # cola os kits liberados no example/ e roda flutter analyze + test (mobx|getx|none)
 dart run bin/madara.dart kits   # roda a CLI sem instalar
 ```

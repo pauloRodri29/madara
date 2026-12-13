@@ -6,6 +6,7 @@ analyzer:
     - kits/**
     - example/**
     - madara_kit/**
+    - tool/smoke/**
 
 linter:
   rules:

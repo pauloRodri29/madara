@@ -26,9 +26,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Fase 5: só o motion, sem variantes de estado; um job basta.
-        # Fase 7 (kits com state_variants): [mobx, getx, none].
-        state: [none]
+        # Kits com state_variants geram arquivos com os mesmos caminhos em cada
+        # gerência: um job por gerência.
+        state: [mobx, getx, none]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

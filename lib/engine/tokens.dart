@@ -37,7 +37,15 @@ String formatTokenValue(TokenSpec spec, String raw) {
       }
       return n is int || n == n.roundToDouble() ? '${n.toInt()}' : '$n';
     case TokenFormat.string:
-      return raw;
+      // O valor entra dentro de uma string Dart ('...').
+      final value = raw.trim();
+      if (value.isEmpty || RegExp(r'''['"\\$\n\r]''').hasMatch(value)) {
+        throw MadaraException(
+          '✗ --${spec.flag} "$raw" inválido: use um nome sem aspas, \\ ou \$ '
+          '(ex.: --${spec.flag} Inter).',
+        );
+      }
+      return value;
   }
 }
 

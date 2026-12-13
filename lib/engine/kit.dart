@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'kit_hooks.dart';
 import 'madara_exception.dart';
 import 'state_management.dart';
 
@@ -66,6 +67,7 @@ class Kit {
     required this.stateVariants,
     required this.tokens,
     required this.dir,
+    this.generator,
   });
 
   final String name;
@@ -78,6 +80,9 @@ class Kit {
   final bool stateVariants;
   final Map<String, TokenSpec> tokens;
   final Directory dir;
+
+  /// Passo extra de geração (`generator:` no `kit.yaml`; ver `kitHooks`).
+  final String? generator;
 
   bool get isReleased => status == KitStatus.released;
 
@@ -171,6 +176,13 @@ class Kit {
       bad('`tokens` deve ser um mapa');
     }
 
+    final generator = yaml['generator'];
+    if (generator != null &&
+        (generator is! String || !kitHooks.containsKey(generator))) {
+      bad('`generator` desconhecido: $generator '
+          '(conhecidos: ${kitHooks.keys.join(', ')})');
+    }
+
     final requires = yaml['requires'];
     if (requires != null && requires is! YamlList) {
       bad('`requires` deve ser uma lista');
@@ -190,6 +202,7 @@ class Kit {
       stateVariants: yaml['state_variants'] == true,
       tokens: tokens,
       dir: dir,
+      generator: generator as String?,
     );
   }
 }

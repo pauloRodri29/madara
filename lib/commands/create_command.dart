@@ -54,6 +54,7 @@ class CreateCommand extends MadaraCommand {
   String get usageFooter => 'Exemplos:\n'
       '  madara create motion\n'
       '  madara create motion --yes --no-install\n'
+      '  madara create i18n theme font --state none --langs pt-BR,en-US --font Inter\n'
       '  madara create motion --project C:\\caminho\\do\\seu_app';
 
   @override

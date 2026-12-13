@@ -1,5 +1,17 @@
 name: font
-description: "AppFont e store de fonte"
-status: waiting
+description: "AppFont (fonte do app e da plataforma) e store de fonte salvo nas preferências"
+status: released
 phase: 7
 requires: [preferences]
+packages: {}
+dev_packages: {}
+state_variants: true
+packages_by_state:
+  mobx:
+    packages: { mobx: ^2.6.1, flutter_mobx: ^2.3.0 }
+    dev_packages: { build_runner: ^2.15.1, mobx_codegen: ^2.7.8 }
+  getx:
+    packages: { get: ^4.7.3 }
+  none: {}
+tokens:
+  font: { file: lib/core/font/app_font.dart, placeholder: "Roboto", format: string }

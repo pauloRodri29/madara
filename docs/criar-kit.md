@@ -13,6 +13,7 @@ Um kit é uma pasta em `kits/<kit>/` com código Flutter de verdade, um manifest
 - [9. Liberar o kit](#9-liberar-o-kit)
 - [10. Alterar um kit existente](#10-alterar-um-kit-existente)
 - [11. Atalhos](#11-atalhos)
+- [12. Geração em código (`generator`)](#12-geração-em-código-generator)
 
 ---
 
@@ -174,8 +175,9 @@ dart run C:\caminho\do\madara\bin\madara.dart create spacing --spacing 4
 | `state_variants` | bool | `false` | copia também `variants/<state>/` e exige gerência de estado |
 | `packages_by_state` | mapa `{mobx\|getx\|none: {packages, dev_packages}}` | `{}` | pacotes extras conforme `--state`; também exige gerência de estado |
 | `tokens` | mapa `{flag: {file, placeholder, format}}` | `{}` | seção 5 |
+| `generator` | nome | — | passo extra de geração em código (seção 12); hoje só `i18n` |
 
-Um manifesto inválido (YAML quebrado, `name` diferente da pasta, `status` desconhecido, token sem `file`) faz **qualquer** comando sair com `✗ kits/<kit>/kit.yaml inválido: … (erro de desenvolvimento do madara)`.
+Um manifesto inválido (YAML quebrado, `name` diferente da pasta, `status` desconhecido, token sem `file`, `generator` desconhecido) faz **qualquer** comando sair com `✗ kits/<kit>/kit.yaml inválido: … (erro de desenvolvimento do madara)`.
 
 ---
 
@@ -192,12 +194,13 @@ tokens:
 |---|---|---|
 | `color` | `"#02A2FF"` | `0xFF02A2FF` |
 | `number` | `12` ou `12.5` | `12` ou `12.5` (inteiro sai sem casas) |
-| `string` (padrão) | `Inter` | `Inter` (o texto como veio) |
+| `string` (padrão) | `Inter` | `Inter` (sem espaços nas pontas; aspas, `\` e `$` são recusados, porque o valor entra numa string Dart) |
 
 Regras:
 
 - O placeholder tem de aparecer **exatamente uma vez** no arquivo. Zero ou duas vezes é erro (no `dart test` e no `create`). Derive os outros valores do token (`static const double sm = unit / 2;`) em vez de repetir o número.
 - Sem a flag, o placeholder fica: ele **é** o valor padrão.
+- Um valor inválido é erro antes de escrever qualquer kit.
 - A flag precisa existir na CLI. As flags aceitas hoje são `primary`, `info`, `success`, `confirmed`, `warning`, `danger`, `critical`, `font` e `radius`. Para um token com nome novo (como o `spacing` do exemplo), adicione a flag seguindo [Estender a CLI › Nova flag de token](estender-cli.md#4-nova-flag-de-token).
 - Documente cada token na seção 4 do `doc.md`.
 
@@ -223,9 +226,11 @@ variants/none/lib/core/theme/theme_store.dart       ChangeNotifier
 ```
 
 - `files/` é copiado primeiro; depois `variants/<state>/` por cima. Um arquivo com o mesmo caminho é **substituído** pela variante.
-- Use o **mesmo caminho e a mesma API pública** nas três variantes, para que o resto do kit não precise saber qual está em uso.
+- Use o **mesmo caminho e a mesma API pública** nas três variantes, para que o resto do kit não precise saber qual está em uso. Os stores da fase 7 seguem o mesmo molde: `XStore(AppPreferences prefs)`, getters para o valor e `Future<void> change(...)` que troca e salva.
 - **MobX:** não inclua os `.g.dart`. O README geral orienta `dart run build_runner build -d`, e o `check_kits.sh mobx` roda o mesmo passo.
-- Teste as três: `bash tool/check_kits.sh mobx`, `getx` e `none`. Quando existir o primeiro kit com variantes, troque a matriz do CI para `state: [mobx, getx, none]`.
+- Teste as três: `bash tool/check_kits.sh mobx`, `getx` e `none` (o CI roda a matriz `[mobx, getx, none]`). O teste do kit fica em `files/test/` e usa só a API comum, então vale para as três.
+- Kit com `state_variants: true` precisa ter as três pastas (há teste).
+- No `doc.md`, o que só vale para uma gerência vai num bloco `<!-- state:mobx -->` … `<!-- /state -->` (aceita várias: `<!-- state:getx,none -->`). O README gerado mantém só os blocos da gerência escolhida; sem gerência, mantém todos.
 
 | Opção | Store | Injeção | Pacotes |
 |---|---|---|---|
@@ -237,9 +242,9 @@ variants/none/lib/core/theme/theme_store.dart       ChangeNotifier
 
 ## 7. Pacotes
 
-- Fixe a versão com `^` (ex.: `easy_localization: ^3.0.7`). No Windows o madara converte para a faixa equivalente.
+- Fixe a versão com `^` (ex.: `easy_localization: ^3.0.8`). No Windows o madara converte para a faixa equivalente.
 - Declare **só** o que o código do kit importa. Pacotes de outros kits vêm pelo `requires`.
-- Preferências: sempre Hive (decisão do projeto).
+- Preferências: sempre Hive, pelo kit `preferences` (`hive_ce`, o fork mantido). Um kit que guarda algo requer `preferences` e registra a chave no `AppPrefKeys`.
 - Pacote só de teste ou geração de código vai em `dev_packages`.
 
 ---
@@ -323,3 +328,25 @@ ui: [colors, text, motion, button, card, modal]
 ```
 
 `madara create ui` equivale a `madara create colors text motion button card modal`. Repetidos são removidos e a ordem final continua sendo a das dependências. Um atalho com um kit não liberado faz o `create` recusar o atalho inteiro.
+
+---
+
+## 12. Geração em código (`generator`)
+
+Quando um kit depende de uma opção que não é um valor só (ex.: `--langs` gera um JSON por idioma e as linhas de um enum), o token não basta. Para isso existe o `generator:` no `kit.yaml`, que aponta para um `KitHook` em `lib/engine/kit_hooks.dart`:
+
+```dart
+abstract interface class KitHook {
+  void check(CreateOptions o);                       // etapa de decisões: valida, lança MadaraException
+  List<String> apply(Directory dest, CreateOptions o); // depois de copiar files/ e a variante, antes dos tokens
+}
+
+const kitHooks = <String, KitHook>{'i18n': I18nKitHook()};
+```
+
+- `check` roda antes de qualquer escrita: um valor inválido não deixa nada pela metade.
+- `apply` recebe `madara_kit/<kit>/` já com os arquivos copiados e pode reescrevê-los, criar ou apagar arquivos. Os avisos que ele devolve aparecem no terminal e numa seção "Avisos da geração" do README do kit.
+- **Os arquivos em `files/` continuam sendo o resultado padrão.** No i18n, eles são a saída do gerador com `pt-BR,en-US`, e um teste (`i18n_test.dart`) confere isso. Assim o kit continua legível e testável no `check_kits.sh` como qualquer outro.
+- Use com moderação: cada gerador é código do madara para manter. Se um token resolve, use token.
+
+Para um gerador novo: implemente o `KitHook`, registre no `kitHooks`, ponha `generator: <nome>` no `kit.yaml` e cubra `check`, `apply` e "arquivos do kit = saída padrão" em testes.

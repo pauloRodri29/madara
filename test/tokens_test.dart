@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:madara/engine/kit.dart';
 import 'package:madara/engine/kit_repository.dart';
 import 'package:madara/engine/madara_exception.dart';
+import 'package:madara/engine/state_management.dart';
 import 'package:madara/engine/tokens.dart';
 import 'package:test/test.dart';
 
@@ -96,25 +97,48 @@ tokens:
       final forbidden =
           RegExp(r'apiKey|https://|allinsys|amorimpcp', caseSensitive: false);
       for (final k in repo.kits.values) {
-        if (!k.filesDir.existsSync()) continue;
-        for (final f
-            in k.filesDir.listSync(recursive: true).whereType<File>()) {
+        for (final f in kitSourceFiles(k)) {
           expect(forbidden.hasMatch(f.readAsStringSync()), isFalse,
               reason: f.path);
         }
       }
     });
 
-    test('nenhum arquivo de kit usa import package: de projeto', () {
-      final pkgImport = RegExp(r"import 'package:(?!flutter/|flutter_test/)");
+    test('import package: só de flutter e dos pacotes do kit', () {
+      final pkgImport = RegExp(r"import 'package:(\w+)/");
       for (final k in repo.kits.values) {
-        if (!k.filesDir.existsSync()) continue;
-        for (final f
-            in k.filesDir.listSync(recursive: true).whereType<File>()) {
-          expect(pkgImport.hasMatch(f.readAsStringSync()), isFalse,
-              reason: f.path);
+        final allowed = {
+          'flutter',
+          'flutter_test',
+          ...k.packageSet.packages.keys,
+          for (final s in k.packagesByState.values) ...s.packages.keys,
+        };
+        for (final f in kitSourceFiles(k)) {
+          for (final m in pkgImport.allMatches(f.readAsStringSync())) {
+            expect(allowed, contains(m[1]), reason: f.path);
+          }
+        }
+      }
+    });
+
+    test('kit com variantes tem as três gerências', () {
+      for (final k in repo.released.where((k) => k.stateVariants)) {
+        for (final s in StateManagement.values) {
+          expect(k.variantDir(s).existsSync(), isTrue,
+              reason: '${k.name}/variants/${s.name}');
         }
       }
     });
   });
+}
+
+/// Arquivos de `files/` e de todas as variantes de [k].
+Iterable<File> kitSourceFiles(Kit k) sync* {
+  for (final dir in [
+    k.filesDir,
+    for (final s in StateManagement.values) k.variantDir(s),
+  ]) {
+    if (!dir.existsSync()) continue;
+    yield* dir.listSync(recursive: true).whereType<File>();
+  }
 }
