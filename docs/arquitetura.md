@@ -239,7 +239,7 @@ Copia o `example/` para uma pasta temporária, gera todos os kits com `status: r
 | Fase | Entrega | Status |
 |---|---|---|
 | 5 | CLI (`create`, `kits`, `status`, `deps`), validação, resolução, pacotes, `example/` + CI, kit `motion` | ✔ |
-| 6 | Kits de UI: `colors` → `text` → `button` → `card` → `modal` (atalho `ui`) | a fazer |
+| 6 | Kits de UI: `colors` → `text` → `button` → `card` → `modal` (atalho `ui`) | ✔ |
 | 7 | Configurações: `flags` → `preferences` → `font` → `i18n` (+ `madara i18n add-lang`/`sync`) → `theme`, nas 3 variantes de estado | a fazer |
 | 8 | `arch` e `madara create feature <nome>`; remoção dos templates legados | a fazer |
 

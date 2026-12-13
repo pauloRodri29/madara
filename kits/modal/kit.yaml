@@ -1,5 +1,9 @@
 name: modal
-description: "AppModal, modais de escolha e popover"
-status: waiting
+description: "AppModal (dialog, sheet, popover, confirm, alert, select, choice), AppModalFrame e AppChoiceGroup"
+status: released
 phase: 6
 requires: [button, text, motion, colors]
+packages: {}
+dev_packages: {}
+state_variants: false
+tokens: {}

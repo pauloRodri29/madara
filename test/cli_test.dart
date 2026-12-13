@@ -45,11 +45,55 @@ void main() {
     expect(runner.calls, isEmpty); // motion não tem pacotes
   });
 
-  test('create button (não liberado): código 1 sem criar nada', () async {
+  // Um kit ainda "esperando" no repositório real (muda a cada fase).
+  final waiting = KitRepository.load(madaraRoot)
+      .kits
+      .values
+      .where((k) => !k.isReleased)
+      .map((k) => k.name)
+      .firstOrNull;
+
+  test('kit não liberado: código 1 sem criar nada', () async {
     final app = flutterProject(tempDir());
-    expect(await madara(['create', 'button', '--yes'], cwd: app), 1);
+    expect(await madara(['create', waiting!, '--yes'], cwd: app), 1);
     expect(console.errors.toString(), contains('não liberados'));
     expect(Directory(p.join(app.path, 'madara_kit')).existsSync(), isFalse);
+  }, skip: waiting == null ? 'todos os kits estão liberados' : false);
+
+  test('create ui gera os 6 kits de UI na ordem de colagem', () async {
+    final app = flutterProject(tempDir());
+    expect(await madara(['create', 'ui', '--yes'], cwd: app), 0);
+    final readme =
+        File(p.join(app.path, 'madara_kit/README.md')).readAsStringSync();
+    final order = ['colors', 'text', 'button', 'motion', 'card', 'modal']
+        .map((k) => readme.indexOf('. `$k`'))
+        .toList();
+    expect(order, everyElement(greaterThan(0)));
+    expect(order.indexOf(order.reduce((a, b) => a < b ? a : b)), 0);
+    expect(
+        readme.indexOf('. `button`'), greaterThan(readme.indexOf('. `text`')));
+    expect(
+        readme.indexOf('. `modal`'), greaterThan(readme.indexOf('. `button`')));
+  });
+
+  test('tokens de cor e raio vão para os arquivos do colors', () async {
+    final app = flutterProject(tempDir());
+    expect(
+        await madara([
+          'create',
+          'colors',
+          '--yes',
+          '--primary',
+          '#112233',
+          '--radius',
+          '12'
+        ], cwd: app),
+        0);
+    final dir = p.join(app.path, 'madara_kit/colors/lib/core/theme');
+    expect(File(p.join(dir, 'app_colors.dart')).readAsStringSync(),
+        contains('Color(0xFF112233)'));
+    expect(File(p.join(dir, 'app_radius.dart')).readAsStringSync(),
+        contains('static const double md = 12;'));
   });
 
   test('create motion com kit existente, sem terminal e sem flag: código 1',
@@ -84,8 +128,10 @@ void main() {
 
   test('kits lista liberados e esperando', () async {
     expect(await madara(['kits'], cwd: madaraRoot), 0);
-    expect(console.output.toString(),
-        allOf(contains('✔ motion'), contains('esperando (fase 6)')));
+    expect(
+        console.output.toString(),
+        allOf(contains('✔ motion'), contains('✔ modal'),
+            waiting == null ? anything : contains('esperando (fase')));
   });
 
   test('--state inválido é erro de uso (64)', () async {

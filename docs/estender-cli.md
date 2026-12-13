@@ -283,7 +283,7 @@ Quem instala por git fixa a versão com `--git-ref v1.1.0`.
 
 | Item | Onde encaixar |
 |---|---|
-| Kits de UI (fase 6) e de configuração (fase 7) | só `kits/<kit>/` ([Criar ou alterar um kit](criar-kit.md)). O código vem do AmorimPCP, usado só para leitura, adaptado na cópia |
+| Kits de configuração (fase 7) | só `kits/<kit>/` ([Criar ou alterar um kit](criar-kit.md)). O código vem do AmorimPCP, usado só para leitura, adaptado na cópia |
 | Matriz de CI `[mobx, getx, none]` | `.github/workflows/kits.yml`, quando o primeiro kit com `state_variants` for liberado |
 | `madara i18n add-lang <tag>` e `madara i18n sync` | um comando `i18n` com subcomandos (`addSubcommand`) em `lib/commands/`. Ele lê `<projeto>/assets/translations/*.json` e escreve **só** em `madara_kit/i18n/` |
 | Geração dos JSONs e do `AppLanguage` a partir de `--langs` | etapa 2 do `KitGenerator`, como um passo do kit `i18n` depois da cópia (o que for gerado dinamicamente deve ser mínimo e documentado) |

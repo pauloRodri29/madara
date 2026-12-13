@@ -54,11 +54,15 @@ O madara trabalha na **pasta atual**, que precisa ser a raiz de um projeto Flutt
 | Kit | Status | O que gera |
 |---|---|---|
 | `motion` | ✔ liberado | `AnimationSpeed`, `AppCurves`, `AppMotion` (escala global), presets fade/slide/scale/rotation |
-| `colors`, `text`, `button`, `card`, `modal` | fase 6 | componentes de UI (atalho `ui`) |
+| `colors` | ✔ liberado | `ThemeCustom` (cores por papel, claro/escuro), `AppTone`, `AppColors`, `AppRadius`; tokens `--primary`… `--critical`, `--radius` |
+| `text` | ✔ liberado | `AppText` por papel (`.title`, `.subtitle`, `.body`, `.label`, `.caption`) com `*negrito*` |
+| `button` | ✔ liberado | `AppButton` (texto, ícone, ícone + texto, tile, campo, voltar) com estilos por tom e variante |
+| `card` | ✔ liberado | `AppCard` com estados de seleção, `AnimatedCard` |
+| `modal` | ✔ liberado | `AppModal` (dialog, sheet, popover, confirmar, aviso, escolha), `AppChoiceGroup` |
 | `flags`, `preferences`, `font`, `i18n`, `theme` | fase 7 | configurações centralizadas, com variantes MobX/GetX/nenhuma |
 | `arch` | fase 8 | arquitetura base (`main`, `app`, `di`, `routes`, `features`) |
 
-`madara kits` mostra a lista sempre atualizada.
+Atalho: `madara create ui` = `colors text motion button card modal`. `madara kits` mostra a lista sempre atualizada.
 
 ## Documentação
 
