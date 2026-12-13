@@ -1,0 +1,11 @@
+name: preferences
+description: "AppPreferences (Hive) com chaves tipadas e armazenamento em memória para testes"
+status: released
+phase: 7
+requires: []
+packages:
+  hive_ce: ^2.25.0
+  hive_ce_flutter: ^2.3.4
+dev_packages: {}
+state_variants: false
+tokens: {}

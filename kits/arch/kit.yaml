@@ -1,0 +1,19 @@
+name: arch
+description: "Arquitetura base: main, app, errors, network (dio), di, routes, features auth e home"
+status: released
+phase: 8
+requires: []
+packages:
+  dio: ^5.11.1
+  dartz: ^0.10.1
+dev_packages: {}
+state_variants: true
+packages_by_state:
+  mobx:
+    packages: { mobx: ^2.6.1, flutter_mobx: ^2.3.0, get_it: ^9.3.0, go_router: ^17.5.0 }
+    dev_packages: { build_runner: ^2.15.1, mobx_codegen: ^2.7.8 }
+  getx:
+    packages: { get: ^4.7.3 }
+  none:
+    packages: { go_router: ^17.5.0 }
+tokens: {}

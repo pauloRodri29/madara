@@ -1,5 +1,13 @@
 include: package:lints/recommended.yaml
 
+analyzer:
+  exclude:
+    # Arquivos dos kits importam Flutter; o madara é Dart puro.
+    - kits/**
+    - example/**
+    - madara_kit/**
+    - tool/smoke/**
+
 linter:
   rules:
     - prefer_single_quotes

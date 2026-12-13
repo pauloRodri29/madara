@@ -1,0 +1,14 @@
+# Dart
+.dart_tool/
+build/
+.packages
+
+# Saída do madara quando testado dentro do repositório
+madara_kit/
+
+# Plano temporário (não commitar)
+19-plano-componentes-comportamento.md
+
+# IDE
+.idea/
+*.iml

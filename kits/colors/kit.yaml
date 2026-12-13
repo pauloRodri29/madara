@@ -1,0 +1,17 @@
+name: colors
+description: "ThemeCustom (cores por papel, claro/escuro), AppTone, AppColors e AppRadius"
+status: released
+phase: 6
+requires: []
+packages: {}
+dev_packages: {}
+state_variants: false
+tokens:
+  primary: { file: lib/core/theme/app_colors.dart, placeholder: "0xFF02A2FF", format: color }
+  info: { file: lib/core/theme/app_colors.dart, placeholder: "0xFF0B6BCB", format: color }
+  success: { file: lib/core/theme/app_colors.dart, placeholder: "0xFF1E7B4F", format: color }
+  confirmed: { file: lib/core/theme/app_colors.dart, placeholder: "0xFF0F6B5C", format: color }
+  warning: { file: lib/core/theme/app_colors.dart, placeholder: "0xFFB45309", format: color }
+  danger: { file: lib/core/theme/app_colors.dart, placeholder: "0xFFC0392B", format: color }
+  critical: { file: lib/core/theme/app_colors.dart, placeholder: "0xFF8E1B1B", format: color }
+  radius: { file: lib/core/theme/app_radius.dart, placeholder: "15", format: number }

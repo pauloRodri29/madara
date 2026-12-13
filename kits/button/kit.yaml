@@ -1,0 +1,9 @@
+name: button
+description: "AppButton (text, icon, iconText, tile, field, back) com estilos por tom e variante"
+status: released
+phase: 6
+requires: [colors, text]
+packages: {}
+dev_packages: {}
+state_variants: false
+tokens: {}

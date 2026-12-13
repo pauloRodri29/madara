@@ -1,0 +1,9 @@
+name: card
+description: "AppCard com estados de seleção, AppCardColors e AnimatedCard"
+status: released
+phase: 6
+requires: [colors, motion]
+packages: {}
+dev_packages: {}
+state_variants: false
+tokens: {}

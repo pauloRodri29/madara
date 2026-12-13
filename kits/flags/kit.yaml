@@ -1,0 +1,9 @@
+name: flags
+description: "FeatureFlags e AppFeature: funcionalidades ligadas por --dart-define"
+status: released
+phase: 7
+requires: []
+packages: {}
+dev_packages: {}
+state_variants: false
+tokens: {}

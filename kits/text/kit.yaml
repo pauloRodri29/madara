@@ -1,0 +1,9 @@
+name: text
+description: "AppText por papel (title, subtitle, body, label, caption), AppFontSize e AppFontWeight"
+status: released
+phase: 6
+requires: [colors]
+packages: {}
+dev_packages: {}
+state_variants: false
+tokens: {}
